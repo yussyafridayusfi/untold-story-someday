@@ -73,7 +73,8 @@ No Docker? Point `DATABASE_URL` in `.env` at any Postgres database you own and s
 - **Sign up** creates the user, their settings row and 12 default moods in one transaction. The browser's time zone becomes the default for the calendar.
 - **Passwords** need at least 10 characters with a lowercase letter, an uppercase letter, a number and a symbol (max 72 bytes, bcrypt's limit). They're hashed with bcrypt (cost 12). The sign-up form shows the rules as a live checklist, and the API enforces the same rules.
 - **Sessions** are a JWT in an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production) and expire after **5 minutes of inactivity** (`SESSION_MINUTES`). Every API call slides the expiry forward. The web app warns you in the last minute ("Stay signed in"), then signs you out and says why. Whatever the activity, a session ends **12 hours after sign-in** (`SESSION_MAX_HOURS`), so a stolen cookie can't be kept alive forever.
-- `/auth` routes are rate-limited: 10 failed sign-ins per 15 minutes, 10 sign-ups per hour, 300 requests per 15 minutes overall (per IP). Behind a reverse proxy, set `TRUST_PROXY` so limits see real client IPs.
+- **Changing your password** (Settings) needs the current one, keeps you signed in on that browser, and signs out every other browser: the token carries the account's `session_version`, which the change bumps, and every authenticated request checks it.
+- `/auth` routes are rate-limited: 10 failed sign-ins per 15 minutes, 10 failed password changes per 15 minutes, 10 sign-ups per hour, 300 requests per 15 minutes overall (per IP). Behind a reverse proxy, set `TRUST_PROXY` so limits see real client IPs.
 
 ## API
 
@@ -83,6 +84,10 @@ No Docker? Point `DATABASE_URL` in `.env` at any Postgres database you own and s
 | POST | `/auth/login` | `{ email, password }` → `{ user, settings, session }` + cookie |
 | POST | `/auth/logout` | 204, clears the cookie |
 | GET | `/auth/me` | current user, or 401 |
+| POST | `/auth/password` | `{ currentPassword, newPassword }` → 204 + a new cookie; other sessions end. A wrong current password is a 400 on `currentPassword` |
+| GET | `/settings` | `{ user, settings }` |
+| PATCH | `/settings` | any of `{ displayName, timezone, defaultLetterEmail, theme }`; an empty `defaultLetterEmail` clears it → `{ user, settings }` |
+| GET | `/export` | everything you own as one JSON download (`format: 1`): account, settings, moods, entries with mood and tags, letters in full. No password hash |
 | GET | `/health` | `{ ok: true }` when the DB answers |
 | GET | `/moods` | all your moods in order, archived included, each with `entryCount` |
 | POST | `/moods` | `{ name, emoji, color }` → 201; added at the end; 409 if the name exists |
@@ -122,9 +127,9 @@ Errors are JSON: `{ error }`, plus `issues: [{ path, message }]` for validation 
 2. **Moods + journal entries** (done): mood management, journal list with search, filters and pages, and an editor that autosaves every 5 seconds
 3. **Calendar** (done): the **Calendar Notes** page: a month grid tinted by mood, with markers for letters due, a panel for the selected day, and arrow-key navigation
 4. **Letters to the future** (done): presets, drafts, seal and schedule, editable until 24 hours before the date, then sealed; on the date the letter opens in the app. **No email is sent**; the page says so
-5. Settings, change password, export my data
+5. **Settings** (done): name, time zone, theme and letter recipient; change password (signs out other browsers); download all your data as JSON
 
-Sidebar items for later phases open a clearly labeled "Coming soon" page.
+The Dashboard is still the placeholder from phase 1.
 
 ## Not built yet
 

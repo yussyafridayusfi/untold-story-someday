@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { AuthCard } from '../components/AuthCard.jsx';
 import { Field, FormAlert, PasswordInput } from '../components/Form.jsx';
-import { PASSWORD_RULES, passwordProblems } from '../features/auth/passwordRules.js';
+import { PasswordChecklist } from '../components/PasswordChecklist.jsx';
+import { passwordProblems } from '../features/auth/passwordRules.js';
 import { useRegister } from '../features/auth/useAuth.js';
 import { fieldErrors } from '../lib/api.js';
 
@@ -12,25 +13,6 @@ function browserTimeZone() {
   } catch {
     return undefined;
   }
-}
-
-function PasswordChecklist({ password }) {
-  return (
-    <ul className="checklist" aria-label="Password requirements">
-      {PASSWORD_RULES.map((rule) => {
-        const met = rule.test(password);
-        return (
-          <li key={rule.id} className={met ? 'checklist__item checklist__item--met' : 'checklist__item'}>
-            <span className="checklist__mark" aria-hidden="true">
-              {met ? '✓' : '·'}
-            </span>
-            {rule.label}
-            <span className="visually-hidden">{met ? ' (done)' : ' (not yet)'}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
 }
 
 export function RegisterPage() {

@@ -1,15 +1,15 @@
 import { Router } from 'express';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { env } from '../config.js';
 import { db, isUniqueViolation } from '../db/index.js';
 import { settings, users } from '../db/schema.js';
 import { createUserWithDefaults, publicUserColumns } from '../db/seed.js';
-import { conflict, unauthorized } from '../lib/http-error.js';
+import { HttpError, conflict, unauthorized } from '../lib/http-error.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 import { clearSessionCookie, setSessionCookie } from '../lib/session.js';
 import { displayNameSchema, emailSchema, newPasswordSchema, timezoneSchema } from '../lib/validators.js';
-import { authRouteLimiter, loginLimiter, registerLimiter } from '../middleware/rate-limit.js';
+import { authRouteLimiter, loginLimiter, passwordChangeLimiter, registerLimiter } from '../middleware/rate-limit.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validate } from '../middleware/validate.js';
 
@@ -27,6 +27,11 @@ const registerBody = z.object({
 const loginBody = z.object({
   email: emailSchema,
   password: z.string({ error: 'Password is required' }).min(1, 'Password is required').max(1024),
+});
+
+const changePasswordBody = z.object({
+  currentPassword: z.string({ error: 'Enter your current password' }).min(1, 'Enter your current password').max(1024),
+  newPassword: newPasswordSchema,
 });
 
 const publicSettingsColumns = {
@@ -55,7 +60,7 @@ router.post('/register', registerLimiter, validate({ body: registerBody }), asyn
     throw err;
   }
 
-  setSessionCookie(res, user.id);
+  setSessionCookie(res, user.id, 0);
   res.status(201).json(await authPayload(user));
 });
 
@@ -63,7 +68,7 @@ router.post('/login', loginLimiter, validate({ body: loginBody }), async (req, r
   const { email, password } = req.valid.body;
 
   const [row] = await db
-    .select({ ...publicUserColumns, passwordHash: users.passwordHash })
+    .select({ ...publicUserColumns, passwordHash: users.passwordHash, sessionVersion: users.sessionVersion })
     .from(users)
     .where(eq(users.email, email))
     .limit(1);
@@ -71,8 +76,8 @@ router.post('/login', loginLimiter, validate({ body: loginBody }), async (req, r
   const ok = await verifyPassword(password, row?.passwordHash);
   if (!row || !ok) throw unauthorized('Email or password is incorrect');
 
-  const { passwordHash: _omit, ...user } = row;
-  setSessionCookie(res, user.id);
+  const { passwordHash: _omit, sessionVersion, ...user } = row;
+  setSessionCookie(res, user.id, sessionVersion);
   res.json(await authPayload(user));
 });
 
@@ -80,6 +85,50 @@ router.post('/logout', (_req, res) => {
   clearSessionCookie(res);
   res.status(204).end();
 });
+
+/**
+ * Change password. Needs the current one, then bumps the session version so every other signed-in
+ * browser is signed out on its next request. This browser gets a fresh cookie and stays signed in.
+ */
+router.post(
+  '/password',
+  passwordChangeLimiter,
+  requireAuth,
+  validate({ body: changePasswordBody }),
+  async (req, res) => {
+    const { currentPassword, newPassword } = req.valid.body;
+
+    const sessionVersion = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ passwordHash: users.passwordHash })
+        .from(users)
+        .where(eq(users.id, req.userId))
+        .for('update');
+      if (!row) throw unauthorized();
+
+      if (!(await verifyPassword(currentPassword, row.passwordHash))) {
+        throw new HttpError(400, 'Check the highlighted field', undefined, [
+          { path: 'currentPassword', message: 'That is not your current password' },
+        ]);
+      }
+      if (await verifyPassword(newPassword, row.passwordHash)) {
+        throw new HttpError(400, 'Check the highlighted field', undefined, [
+          { path: 'newPassword', message: 'Choose a password different from your current one' },
+        ]);
+      }
+
+      const [updated] = await tx
+        .update(users)
+        .set({ passwordHash: await hashPassword(newPassword), sessionVersion: sql`${users.sessionVersion} + 1` })
+        .where(eq(users.id, req.userId))
+        .returning({ sessionVersion: users.sessionVersion });
+      return updated.sessionVersion;
+    });
+
+    setSessionCookie(res, req.userId, sessionVersion);
+    res.status(204).end();
+  },
+);
 
 router.get('/me', requireAuth, async (req, res) => {
   const [user] = await db.select(publicUserColumns).from(users).where(eq(users.id, req.userId)).limit(1);

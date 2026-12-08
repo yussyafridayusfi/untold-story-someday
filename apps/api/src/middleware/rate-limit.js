@@ -21,3 +21,11 @@ export const loginLimiter = rateLimit({
 });
 
 export const registerLimiter = rateLimit({ ...base, windowMs: ONE_HOUR, limit: 10 });
+
+// Wrong current passwords only, same idea as loginLimiter: it stops guessing from a stolen session.
+export const passwordChangeLimiter = rateLimit({
+  ...base,
+  windowMs: FIFTEEN_MINUTES,
+  limit: 10,
+  skipSuccessfulRequests: true,
+});

@@ -2,7 +2,6 @@ import { createBrowserRouter } from 'react-router';
 import { AppLayout } from './components/AppLayout.jsx';
 import { PublicOnly, RequireAuth } from './components/AuthGates.jsx';
 import { CalendarPage } from './pages/CalendarPage.jsx';
-import { ComingSoonPage } from './pages/ComingSoonPage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { EntryEditorPage } from './pages/EntryEditorPage.jsx';
 import { JournalPage } from './pages/JournalPage.jsx';
@@ -12,6 +11,7 @@ import { LoginPage } from './pages/LoginPage.jsx';
 import { MoodsPage } from './pages/MoodsPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
+import { SettingsPage } from './pages/SettingsPage.jsx';
 
 export const router = createBrowserRouter([
   {
@@ -36,16 +36,7 @@ export const router = createBrowserRouter([
           { path: 'journal/:entryId', element: <EntryEditorPage /> },
           { path: 'letters', element: <LettersPage /> },
           { path: 'letters/:letterId', element: <LetterEditorPage /> },
-          {
-            path: 'settings',
-            element: (
-              <ComingSoonPage
-                title="Settings"
-                phase={5}
-                description="Display name, time zone, theme, password and exporting your data."
-              />
-            ),
-          },
+          { path: 'settings', element: <SettingsPage /> },
         ],
       },
     ],

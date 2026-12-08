@@ -57,7 +57,7 @@ describe('session', () => {
   test('a token past the absolute limit is refused even if its idle window is fresh', async () => {
     const { json } = await register();
     const authTime = Math.floor(Date.now() / 1000) - env.sessionAbsoluteSeconds - 60;
-    const token = jwt.sign({ auth_time: authTime }, env.JWT_SECRET, { subject: json.user.id, expiresIn: 300 });
+    const token = jwt.sign({ auth_time: authTime, sv: 0 }, env.JWT_SECRET, { subject: json.user.id, expiresIn: 300 });
     const r = await call('/auth/me', { cookie: `uss_session=${token}` });
     assert.equal(r.res.status, 401);
   });
@@ -67,7 +67,7 @@ describe('session', () => {
     const authTime = Math.floor(Date.now() / 1000) - 3600;
     // Issued 60s ago, past the 30s refresh threshold, so the response re-issues the cookie.
     const iat = Math.floor(Date.now() / 1000) - 60;
-    const stale = jwt.sign({ auth_time: authTime, iat }, env.JWT_SECRET, { subject: json.user.id, expiresIn: 300 });
+    const stale = jwt.sign({ auth_time: authTime, sv: 0, iat }, env.JWT_SECRET, { subject: json.user.id, expiresIn: 300 });
     const r = await call('/auth/me', { cookie: `uss_session=${stale}` });
     assert.equal(r.res.status, 200);
     const refreshed = jwt.decode(sessionCookie(r.setCookie).split('=')[1]);

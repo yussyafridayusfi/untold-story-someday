@@ -10,7 +10,9 @@ import authRouter from './routes/auth.js';
 import calendarRouter from './routes/calendar.js';
 import lettersRouter from './routes/letters.js';
 import entriesRouter from './routes/entries.js';
+import exportRouter from './routes/export.js';
 import moodsRouter from './routes/moods.js';
+import settingsRouter from './routes/settings.js';
 import tagsRouter from './routes/tags.js';
 
 export function createApp() {
@@ -40,6 +42,8 @@ export function createApp() {
   app.use('/tags', tagsRouter);
   app.use('/calendar', calendarRouter);
   app.use('/letters', lettersRouter);
+  app.use('/settings', settingsRouter);
+  app.use('/export', exportRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

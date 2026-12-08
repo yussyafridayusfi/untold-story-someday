@@ -228,10 +228,11 @@ router.patch('/:id', validate({ params: uuidParam, body: updateBody }), async (r
 
     if ('moodId' in fields) await assertUsableMood(tx, req.userId, fields.moodId, current.moodId);
 
-    // Always touch the row so updatedAt moves even when only tags changed.
+    // Always touch the row so updatedAt moves even when only tags changed. The database clock, like
+    // created_at's default: Node's millisecond Date could land just before a microsecond created_at.
     await tx
       .update(journalEntries)
-      .set({ ...fields, updatedAt: new Date() })
+      .set({ ...fields, updatedAt: sql`now()` })
       .where(and(eq(journalEntries.id, id), eq(journalEntries.userId, req.userId)));
     if (tagNames) await setEntryTags(tx, req.userId, id, tagNames);
     return readEntry(tx, req.userId, id);
