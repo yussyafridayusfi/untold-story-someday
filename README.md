@@ -95,8 +95,18 @@ No Docker? Point `DATABASE_URL` in `.env` at any Postgres database you own and s
 | PATCH | `/entries/:id` | any of the same fields; `tags` replaces the whole list |
 | DELETE | `/entries/:id` | 204 |
 | GET | `/tags` | tags in use, with `entryCount` |
+| GET | `/calendar?month=YYYY-MM` | one query: the days of that month that have entries or letters due, as `{ date, entryCount, entries: [{ id, title, excerpt, mood, moodIntensity }], letterCount }`. Letters are placed on days in the user's time zone; drafts are left out |
+| GET | `/letters` | your letters without bodies, each with `phase`, `lockAt`, `canEdit`, `canSchedule`, `canCancel`, `canDelete`, `sealed` |
+| GET | `/letters/:id` | one letter; `body` is `null` while it is sealed |
+| POST | `/letters` | `{ subject?, body?, recipientEmail?, deliverAt? }` → 201 draft |
+| PATCH | `/letters/:id` | same fields; a draft any time, a scheduled letter only until 24 hours before `deliverAt` (409 after); never once sent |
+| POST | `/letters/:id/schedule` | seals a draft; needs a body, a recipient and a future `deliverAt` |
+| POST | `/letters/:id/cancel` | a scheduled letter goes back to a draft |
+| DELETE | `/letters/:id` | 204; anything except a letter being sent |
 
 Tags are stored lowercased without a leading `#` (at most 10 per entry, 30 characters each). An archived mood stays on entries that already have it but can't be newly picked. Search (`q`) matches title or text, case-insensitive, with `%` and `_` taken literally.
+
+A letter's `phase` is one of `draft`, `scheduled` (still editable), `sealed` (inside the last 24 hours; body hidden), `due` (the date has passed, so it opens in the app, read-only), `sending`, `sent` or `failed`. `deliverAt` is an ISO time with an offset; the web app reads and writes it in the time zone from the user's settings.
 
 Errors are JSON: `{ error }`, plus `issues: [{ path, message }]` for validation failures (400).
 
@@ -110,8 +120,8 @@ Errors are JSON: `{ error }`, plus `issues: [{ path, message }]` for validation 
 
 1. **DB + auth** (done): schema for every table, migration, signup seed, auth API, sign-in/sign-up UI, sidebar shell.
 2. **Moods + journal entries** (done): mood management, journal list with search, filters and pages, and an editor that autosaves every 5 seconds
-3. Calendar: the **Calendar Notes** page (sidebar)
-4. Letters to the future (stored and shown as "Scheduled"; **no email is sent**)
+3. **Calendar** (done): the **Calendar Notes** page: a month grid tinted by mood, with markers for letters due, a panel for the selected day, and arrow-key navigation
+4. **Letters to the future** (done): presets, drafts, seal and schedule, editable until 24 hours before the date, then sealed; on the date the letter opens in the app. **No email is sent**; the page says so
 5. Settings, change password, export my data
 
 Sidebar items for later phases open a clearly labeled "Coming soon" page.

@@ -54,5 +54,6 @@ export function useRefreshAfterEntryChange() {
     queryClient.invalidateQueries({ queryKey: ['entries', 'list'] });
     queryClient.invalidateQueries({ queryKey: TAGS_KEY });
     queryClient.invalidateQueries({ queryKey: ['moods'] });
+    queryClient.invalidateQueries({ queryKey: ['calendar'] });
   }, [queryClient]);
 }

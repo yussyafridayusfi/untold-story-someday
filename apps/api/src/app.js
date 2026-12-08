@@ -7,6 +7,8 @@ import { env } from './config.js';
 import { db } from './db/index.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import authRouter from './routes/auth.js';
+import calendarRouter from './routes/calendar.js';
+import lettersRouter from './routes/letters.js';
 import entriesRouter from './routes/entries.js';
 import moodsRouter from './routes/moods.js';
 import tagsRouter from './routes/tags.js';
@@ -36,6 +38,8 @@ export function createApp() {
   app.use('/moods', moodsRouter);
   app.use('/entries', entriesRouter);
   app.use('/tags', tagsRouter);
+  app.use('/calendar', calendarRouter);
+  app.use('/letters', lettersRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

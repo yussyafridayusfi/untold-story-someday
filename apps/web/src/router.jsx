@@ -1,10 +1,13 @@
 import { createBrowserRouter } from 'react-router';
 import { AppLayout } from './components/AppLayout.jsx';
 import { PublicOnly, RequireAuth } from './components/AuthGates.jsx';
+import { CalendarPage } from './pages/CalendarPage.jsx';
 import { ComingSoonPage } from './pages/ComingSoonPage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { EntryEditorPage } from './pages/EntryEditorPage.jsx';
 import { JournalPage } from './pages/JournalPage.jsx';
+import { LetterEditorPage } from './pages/LetterEditorPage.jsx';
+import { LettersPage } from './pages/LettersPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { MoodsPage } from './pages/MoodsPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
@@ -26,30 +29,13 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { index: true, element: <DashboardPage /> },
-          {
-            path: 'calendar',
-            element: (
-              <ComingSoonPage
-                title="Calendar Notes"
-                phase={3}
-                description="A month calendar of your notes: tap a day to see what you wrote and add a new entry for that date."
-              />
-            ),
-          },
+          { path: 'calendar', element: <CalendarPage /> },
           { path: 'moods', element: <MoodsPage /> },
           { path: 'journal', element: <JournalPage /> },
           // 'new' or an entry id; one route so the editor stays mounted when a new entry gets its id.
           { path: 'journal/:entryId', element: <EntryEditorPage /> },
-          {
-            path: 'letters',
-            element: (
-              <ComingSoonPage
-                title="Letter to My Future"
-                phase={4}
-                description="Write a letter now and seal it until a date you choose."
-              />
-            ),
-          },
+          { path: 'letters', element: <LettersPage /> },
+          { path: 'letters/:letterId', element: <LetterEditorPage /> },
           {
             path: 'settings',
             element: (

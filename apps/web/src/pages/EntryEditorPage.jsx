@@ -208,7 +208,7 @@ function TagInput({ tags, onChange, errors }) {
 
 // ---------- The editor ----------
 
-function EntryForm({ initialForm, initialEntry, editorKey }) {
+function EntryForm({ initialForm, initialEntry, editorKey, backTo }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const refreshLists = useRefreshAfterEntryChange();
@@ -275,7 +275,7 @@ function EntryForm({ initialForm, initialEntry, editorKey }) {
       queryClient.setQueryData(entryKeys.detail(entry.id), entry);
       if (wasNew) {
         // Same editor instance (editorKey is carried along), so the text box keeps focus and caret.
-        navigate(`/journal/${entry.id}`, { replace: true, state: { editorKey } });
+        navigate(`/journal/${entry.id}`, { replace: true, state: { editorKey, from: backTo.path } });
       }
       savedVersion.current = snapshotVersion;
       setErrors({});
@@ -298,7 +298,7 @@ function EntryForm({ initialForm, initialEntry, editorKey }) {
     } finally {
       saving.current = false;
     }
-  }, [editorKey, navigate, queryClient, refreshLists, saveMutation]);
+  }, [backTo.path, editorKey, navigate, queryClient, refreshLists, saveMutation]);
 
   const saveRef = useRef(save);
   saveRef.current = save;
@@ -371,7 +371,7 @@ function EntryForm({ initialForm, initialEntry, editorKey }) {
         savedVersion.current = version.current; // nothing left to flush
         queryClient.removeQueries({ queryKey: entryKeys.detail(id) });
         refreshLists();
-        navigate('/journal', { replace: true });
+        navigate(backTo.path, { replace: true });
       },
     });
   };
@@ -388,8 +388,8 @@ function EntryForm({ initialForm, initialEntry, editorKey }) {
   return (
     <section className="page page--editor">
       <div className="editor-bar">
-        <Link to="/journal" className="editor-bar__back">
-          Back to journal
+        <Link to={backTo.path} className="editor-bar__back">
+          {backTo.label}
         </Link>
         <p className={`save-status save-status--${status}`} role="status" aria-live="polite">
           <span className="save-status__dot" aria-hidden="true" />
@@ -519,6 +519,13 @@ function EntryForm({ initialForm, initialEntry, editorKey }) {
   );
 }
 
+/** Where "Back" goes: the calendar when the entry was opened from it, otherwise the journal list. */
+function backLink(from) {
+  // Only in-app paths (state is set by our own links, but never trust it as a URL).
+  if (typeof from === 'string' && from.startsWith('/calendar')) return { path: from, label: 'Back to calendar' };
+  return { path: '/journal', label: 'Back to journal' };
+}
+
 /** Loads the entry (or prepares a blank one), then hands it to the form. */
 export function EntryEditorPage() {
   const { entryId } = useParams();
@@ -533,12 +540,13 @@ export function EntryEditorPage() {
   const editorKey = location.state?.editorKey ?? (isNew ? `new-${location.key}` : entryId);
 
   const entry = useEntry(entryId, { enabled: !isNew });
+  const backTo = backLink(location.state?.from);
 
   if (isNew) {
     const requested = searchParams.get('date');
     const entryDate = /^\d{4}-\d{2}-\d{2}$/.test(requested ?? '') ? requested : todayIn(settings?.timezone);
     const blank = { entryDate, title: '', content: '', moodId: null, moodIntensity: 3, energyLevel: null, tags: [] };
-    return <EntryForm key={editorKey} editorKey={editorKey} initialForm={blank} initialEntry={null} />;
+    return <EntryForm key={editorKey} editorKey={editorKey} backTo={backTo} initialForm={blank} initialEntry={null} />;
   }
 
   if (entry.isPending) {
@@ -566,5 +574,13 @@ export function EntryEditorPage() {
     );
   }
 
-  return <EntryForm key={editorKey} editorKey={editorKey} initialForm={formFromEntry(entry.data)} initialEntry={entry.data} />;
+  return (
+    <EntryForm
+      key={editorKey}
+      editorKey={editorKey}
+      backTo={backTo}
+      initialForm={formFromEntry(entry.data)}
+      initialEntry={entry.data}
+    />
+  );
 }

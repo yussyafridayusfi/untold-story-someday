@@ -21,6 +21,7 @@ function useMoodMutation(mutationFn, options = {}) {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: MOODS_KEY });
       queryClient.invalidateQueries({ queryKey: ['entries'] });
+      queryClient.invalidateQueries({ queryKey: ['calendar'] });
     },
   });
 }
