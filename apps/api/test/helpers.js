@@ -1,0 +1,71 @@
+// Shared setup for the API integration tests. Each test file runs in its own process (node --test),
+// so each gets its own server, rate limiters and database pool.
+import assert from 'node:assert/strict';
+import { after } from 'node:test';
+import { randomUUID } from 'node:crypto';
+import { like } from 'drizzle-orm';
+import { createApp } from '../src/app.js';
+import { db, pool } from '../src/db/index.js';
+import { users } from '../src/db/schema.js';
+
+// Every account created by the tests uses this domain and is deleted when the file finishes.
+export const TEST_DOMAIN = '@auth-test.invalid';
+export const PASSWORD = 'Quiet-Harbor-42';
+
+let ready;
+
+/**
+ * Start the app on a free port now, and clean up after the file's tests. Requests wait for `ready`,
+ * so it doesn't matter which before() hook runs first.
+ */
+export function useTestServer() {
+  const server = createApp().listen(0);
+  ready = new Promise((resolve) => {
+    server.once('listening', () => resolve(`http://127.0.0.1:${server.address().port}`));
+  });
+  after(async () => {
+    await db.delete(users).where(like(users.email, `%${TEST_DOMAIN}`));
+    await new Promise((resolve) => server.close(resolve));
+    await pool.end();
+  });
+}
+
+export const newEmail = () => `${randomUUID()}${TEST_DOMAIN}`;
+
+export const sessionCookie = (setCookie) => setCookie?.split(';')[0];
+
+export async function call(path, { method = 'GET', body, cookie } = {}) {
+  const res = await fetch((await ready) + path, {
+    method,
+    headers: {
+      ...(body !== undefined && { 'content-type': 'application/json' }),
+      ...(cookie && { cookie }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  return { res, status: res.status, json: text ? JSON.parse(text) : null, setCookie: res.headers.get('set-cookie') };
+}
+
+export async function register(email = newEmail()) {
+  const r = await call('/auth/register', {
+    method: 'POST',
+    body: { email, password: PASSWORD, displayName: 'Test Writer', timezone: 'Asia/Jakarta' },
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  return { ...r, email, cookie: sessionCookie(r.setCookie) };
+}
+
+/** A signed-in client: `as.get('/moods')`, `as.post('/entries', body)`, ... */
+export async function signedInClient() {
+  const account = await register();
+  const send = (method) => (path, body) => call(path, { method, body, cookie: account.cookie });
+  return {
+    ...account,
+    get: send('GET'),
+    post: send('POST'),
+    put: send('PUT'),
+    patch: send('PATCH'),
+    del: send('DELETE'),
+  };
+}

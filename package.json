@@ -1,0 +1,28 @@
+{
+  "name": "untold-story-someday",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:generate": "npm run db:generate -w @untold/api",
+    "db:migrate": "npm run db:migrate -w @untold/api",
+    "db:studio": "npm run db:studio -w @untold/api",
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w @untold/api\" \"npm run dev -w @untold/web\"",
+    "dev:api": "npm run dev -w @untold/api",
+    "dev:web": "npm run dev -w @untold/web",
+    "build": "npm run build -w @untold/web",
+    "backup": "bash scripts/backup.sh",
+    "test": "npm run test -w apps/api"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

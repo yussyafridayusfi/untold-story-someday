@@ -1,0 +1,41 @@
+import '@fontsource-variable/figtree';
+import './styles/index.css';
+import './styles/journal.css';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { RouterProvider } from 'react-router';
+import { ME_KEY, setAccount } from './features/auth/useAuth.js';
+import { markSessionEnded } from './features/auth/session.js';
+import { router } from './router.jsx';
+
+// A 401 from any data request means the server session ended (idle timeout or sign-out elsewhere).
+function handleUnauthorized(error, isAuthRequest) {
+  if (error?.status !== 401 || isAuthRequest) return;
+  markSessionEnded('expired');
+  setAccount(queryClient, null);
+}
+
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (error, query) => handleUnauthorized(error, query.queryKey[0] === ME_KEY[0]),
+  }),
+  mutationCache: new MutationCache({
+    // Sign-in failures are 401s too; those are shown on the form, not treated as an expired session.
+    onError: (error, _vars, _ctx, mutation) => handleUnauthorized(error, mutation.options.meta?.auth === true),
+  }),
+  defaultOptions: {
+    queries: {
+      retry: (count, error) => error?.status !== 401 && error?.status !== 404 && count < 2,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </StrictMode>,
+);

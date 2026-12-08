@@ -1,0 +1,53 @@
+import { fileURLToPath } from 'node:url';
+import { config as loadEnv } from 'dotenv';
+import { z } from 'zod';
+
+// One .env at the repo root is shared by docker compose, the API and Vite.
+loadEnv({ path: fileURLToPath(new URL('../../../.env', import.meta.url)), quiet: true });
+
+const EXAMPLE_SECRET = 'replace-me-with-a-long-random-string-of-48-bytes';
+
+const EnvSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    API_PORT: z.coerce.number().int().positive().default(4000),
+    DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+    WEB_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+    JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+    // Idle timeout: every authenticated request pushes the expiry forward by this much.
+    SESSION_MINUTES: z.coerce.number().int().min(1).max(60 * 24 * 30).default(5),
+    // Absolute limit from sign-in, however active the user is, so a stolen cookie can't live forever.
+    SESSION_MAX_HOURS: z.coerce.number().int().min(1).max(24 * 30).default(12),
+    TRUST_PROXY: z.string().optional(),
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.JWT_SECRET !== EXAMPLE_SECRET, {
+    message: 'JWT_SECRET is still the example value; generate a real one for production',
+    path: ['JWT_SECRET'],
+  });
+
+const parsed = EnvSchema.safeParse(process.env);
+if (!parsed.success) {
+  console.error('Invalid environment configuration:');
+  for (const issue of parsed.error.issues) console.error(`  ${issue.path.join('.')}: ${issue.message}`);
+  process.exit(1);
+}
+
+const raw = parsed.data;
+
+export const env = {
+  ...raw,
+  isProd: raw.NODE_ENV === 'production',
+  webOrigins: raw.WEB_ORIGIN.split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean),
+  sessionMaxAgeMs: raw.SESSION_MINUTES * 60 * 1000,
+  sessionAbsoluteSeconds: raw.SESSION_MAX_HOURS * 60 * 60,
+  // "1" -> 1 hop; "true"/"false" -> boolean; anything else is passed to Express as-is (e.g. "loopback").
+  trustProxy: (() => {
+    const v = raw.TRUST_PROXY?.trim();
+    if (!v) return undefined;
+    if (/^\d+$/.test(v)) return Number(v);
+    if (v === 'true' || v === 'false') return v === 'true';
+    return v;
+  })(),
+};
