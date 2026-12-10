@@ -49,7 +49,10 @@ export const useSaveLetter = () =>
 export const useScheduleLetter = () =>
   useLetterAction(({ id, ...body }) => api(`/letters/${id}/schedule`, { method: 'POST', body }));
 
-export const useCancelLetter = () => useLetterAction((id) => api(`/letters/${id}/cancel`, { method: 'POST' }));
+/** Breaking the seal on a letter whose day has come. The first opening is recorded. */
+export const useOpenLetter = () => useLetterAction((id) => api(`/letters/${id}/open`, { method: 'POST' }));
+
+export const useCancelLetter =() => useLetterAction((id) => api(`/letters/${id}/cancel`, { method: 'POST' }));
 
 export function useDeleteLetter() {
   const queryClient = useQueryClient();

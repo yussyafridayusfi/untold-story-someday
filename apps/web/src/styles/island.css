@@ -1110,3 +1110,34 @@
     rotate: 0deg;
   }
 }
+
+/* ---------- Place signs ---------- */
+
+/* A little wooden sign over each house: what it is, and what's inside. Clicks pass through to
+   the map, so tapping a sign still walks to the house. */
+.island__sign {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  padding: 0.15em 0.55em 0.2em;
+  border: 2px solid #5a3b22;
+  border-radius: 4px;
+  background: #f3e3c3;
+  color: #3b2614;
+  line-height: 1.15;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 4px));
+  box-shadow: 0 2px 0 #5a3b22;
+  pointer-events: none;
+}
+
+.island__sign-label {
+  font-weight: 750;
+}
+
+.island__sign-page {
+  font-size: 0.78em;
+  font-weight: 550;
+  color: #6b4a2d;
+}

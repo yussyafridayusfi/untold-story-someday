@@ -9,7 +9,7 @@ import { emailSchema, uuidParam } from '../lib/validators.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validate } from '../middleware/validate.js';
 
-// TODO(email delivery): nothing sends these. A future worker would pick
+// TODO(email delivery, Phase 13): nothing sends these. A future worker would pick
 // `status = 'scheduled' AND deliver_at <= now()` (index letters_status_deliver_at_idx), set `sending`,
 // send, then set `sent` (sent_at) or `failed` (attempts, last_error). Only letters with a recipient
 // would be emailed: every scheduled letter unlocks here in the app (the time capsule) once its time
@@ -75,6 +75,46 @@ function present(row, { withBody = true } = {}) {
     sealed: !bodyVisible,
     ...(withBody && { body: bodyVisible ? body : null }),
   };
+}
+
+/**
+ * For an unlocked letter: the day it was written (the user's own calendar day) and the feeling
+ * that came up most in their entries and check-ins in the week around it, so opening it can say
+ * "you were feeling anxious that week". writtenMood is null when nothing was logged.
+ */
+export const MEMORY_DAYS = 3;
+
+async function writtenMemory(executor, userId, createdAt) {
+  const { rows } = await executor.execute(sql`
+    with written as (
+      select (${createdAt}::timestamptz at time zone coalesce(
+        (select timezone from settings where user_id = ${userId}), 'UTC'))::date as day
+    ),
+    felt as (
+      select e.mood_id, e.created_at from journal_entries e, written w
+      where e.user_id = ${userId} and e.mood_id is not null
+        and e.entry_date between w.day - ${MEMORY_DAYS}::int and w.day + ${MEMORY_DAYS}::int
+      union all
+      select c.mood_id, c.created_at from mood_checkins c, written w
+      where c.user_id = ${userId} and c.mood_id is not null
+        and c.checkin_date between w.day - ${MEMORY_DAYS}::int and w.day + ${MEMORY_DAYS}::int
+    )
+    select
+      (select to_char(day, 'YYYY-MM-DD') from written) as "writtenOn",
+      (select json_build_object('id', m.id, 'name', m.name, 'emoji', m.emoji, 'color', m.color)
+        from felt f join moods m on m.id = f.mood_id and m.user_id = ${userId}
+        group by m.id
+        order by count(*) desc, max(f.created_at) desc
+        limit 1) as "writtenMood"
+  `);
+  return rows[0];
+}
+
+/** The letter as the client sees it, plus the memory of when it was written once it has unlocked. */
+async function presentWithMemory(executor, userId, row) {
+  const letter = present(row);
+  if (letter.phase !== 'due' && letter.phase !== 'sent') return letter;
+  return { ...letter, ...(await writtenMemory(executor, userId, row.createdAt)) };
 }
 
 const invalid = (issues) => new HttpError(400, 'Please check the highlighted fields', undefined, issues);
@@ -150,7 +190,7 @@ router.get('/:id', validate({ params: uuidParam }), async (req, res) => {
     .from(letters)
     .where(and(eq(letters.id, req.valid.params.id), eq(letters.userId, req.userId)));
   if (!row) throw notFound('Letter');
-  res.json(present(row));
+  res.json(await presentWithMemory(db, req.userId, row));
 });
 
 router.post('/', validate({ body: createBody }), async (req, res) => {
@@ -213,7 +253,7 @@ router.post('/:id/open', validate({ params: uuidParam }), async (req, res) => {
     await recordProgress(tx, req.userId);
     return row;
   });
-  res.json(present(letter));
+  res.json(await presentWithMemory(db, req.userId, letter));
 });
 
 // Cancelling takes a scheduled letter back to a draft (and so unseals it), keeping its date.

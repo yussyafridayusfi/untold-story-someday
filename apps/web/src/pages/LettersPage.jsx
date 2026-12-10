@@ -1,80 +1,102 @@
 import { Link, useNavigate, useOutletContext } from 'react-router';
 import { FormAlert } from '../components/Form.jsx';
 import { SectionError, SectionLoading } from '../components/QueryStatus.jsx';
+import { opensLine, sortShelves } from '../features/letters/capsule.js';
 import { LETTER_PRESETS, presetDraft } from '../features/letters/presets.js';
 import { useCreateLetter, useLetters } from '../features/letters/useLetters.js';
 import { formatDateTime, relativeTime } from '../lib/dates.js';
-
-/** Shown wherever letters are, until a delivery worker exists (see apps/api/src/routes/letters.js). */
-export function DeliveryBanner() {
-  return (
-    <div className="delivery-banner" role="note">
-      <p className="delivery-banner__title">Email delivery is not enabled yet.</p>
-      <p>Scheduled letters are kept safe and open here in the app on their date. No email is sent.</p>
-    </div>
-  );
-}
 
 /** A short, plain status for a letter, from the rules the API returns. */
 export function letterStatus(letter, timeZone) {
   switch (letter.phase) {
     case 'scheduled':
-      return { tone: 'open', label: 'Scheduled', detail: `Editable until ${formatDateTime(letter.lockAt, timeZone, { short: true })}` };
+      return { tone: 'open', label: 'Sealed', detail: `You can still change it until ${formatDateTime(letter.lockAt, timeZone, { short: true })}` };
     case 'sealed':
       return { tone: 'sealed', label: 'Sealed', detail: 'Locked in the last 24 hours before it opens' };
     case 'due':
-      return { tone: 'due', label: 'Opened', detail: 'Its date has come. Read it here.' };
     case 'sent':
-      return { tone: 'due', label: 'Delivered', detail: 'Sent by email' };
+      return letter.openedAt
+        ? { tone: 'opened', label: 'Opened', detail: `Opened ${relativeTime(letter.openedAt)}` }
+        : { tone: 'due', label: 'Ready to open', detail: 'Its day has come' };
     case 'sending':
-      return { tone: 'sealed', label: 'Sending', detail: 'On its way' };
+      return { tone: 'sealed', label: 'Sealed', detail: 'On its way' };
     case 'failed':
-      return { tone: 'draft', label: 'Not delivered', detail: 'Delivery failed; it is a draft again' };
+      return { tone: 'draft', label: 'Draft', detail: "It couldn't be delivered, so it's a draft again" };
     default:
-      return { tone: 'draft', label: 'Draft', detail: letter.deliverAt ? 'Not scheduled yet' : 'No date yet' };
+      return { tone: 'draft', label: 'Draft', detail: letter.deliverAt ? 'Not sealed yet' : 'No date yet' };
   }
 }
 
-function LetterCard({ letter, timeZone }) {
-  const status = letterStatus(letter, timeZone);
+/** A little envelope. Sealed ones carry a wax seal; ready ones glow. */
+export function EnvelopeArt({ state, size = 'small' }) {
+  return (
+    <span className={`envelope-art envelope-art--${state} envelope-art--${size}`} aria-hidden="true">
+      <span className="envelope-art__flap" />
+      <span className="wax-seal" />
+    </span>
+  );
+}
+
+function ShelfCard({ letter, timeZone, state }) {
+  const subject = letter.subject || 'Untitled letter';
+  let line;
+  if (state === 'ready') line = `Written ${relativeTime(letter.createdAt)}. Its day has come.`;
+  else if (state === 'opened') line = `Opened ${relativeTime(letter.openedAt)}`;
+  else line = opensLine(letter.deliverAt);
+
   return (
     <li>
-      <Link to={`/letters/${letter.id}`} className={`letter-card letter-card--${status.tone}`}>
-        <span className="letter-card__seal" aria-hidden="true" />
-        <span className="letter-card__body">
-          <span className="letter-card__top">
-            <span className="letter-card__subject">{letter.subject || 'Untitled letter'}</span>
-            <span className={`letter-status letter-status--${status.tone}`}>{status.label}</span>
-          </span>
-          <span className="letter-card__meta">
-            {letter.deliverAt ? (
-              <>
-                {letter.phase === 'due' || letter.phase === 'sent' ? 'Opened ' : 'Opens '}
-                <time dateTime={letter.deliverAt}>{formatDateTime(letter.deliverAt, timeZone, { short: true })}</time>
-                {' · '}
-                {relativeTime(letter.deliverAt)}
-              </>
-            ) : (
-              'No delivery date'
-            )}
-          </span>
-          <span className="letter-card__detail">{status.detail}</span>
+      <Link to={`/letters/${letter.id}`} className={`shelf-card shelf-card--${state}`}>
+        <EnvelopeArt state={state} />
+        <span className="shelf-card__body">
+          <span className="shelf-card__subject">{subject}</span>
+          <span className="shelf-card__line">{line}</span>
+          {letter.deliverAt ? (
+            <span className="shelf-card__date">
+              <time dateTime={letter.deliverAt}>{formatDateTime(letter.deliverAt, timeZone, { short: true })}</time>
+            </span>
+          ) : null}
         </span>
+        {state === 'ready' ? <span className="shelf-card__cta">Open it</span> : null}
       </Link>
     </li>
   );
 }
 
-function LetterGroup({ title, letters, timeZone }) {
+function Shelf({ id, title, intro, letters, timeZone, state }) {
   if (!letters.length) return null;
   return (
-    <section className="letter-group" aria-label={title}>
-      <h2 className="section-title">
-        {title} <span className="letter-group__count">({letters.length})</span>
+    <section className={`shelf shelf--${state}`} aria-labelledby={id}>
+      <h2 id={id} className="section-title">
+        {title} <span className="shelf__count">({letters.length})</span>
       </h2>
-      <ul className="letter-list">
+      {intro ? <p className="shelf__intro">{intro}</p> : null}
+      <ul className="shelf__list">
         {letters.map((letter) => (
-          <LetterCard key={letter.id} letter={letter} timeZone={timeZone} />
+          <ShelfCard key={letter.id} letter={letter} timeZone={timeZone} state={state} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function DraftTray({ drafts, timeZone }) {
+  if (!drafts.length) return null;
+  return (
+    <section className="draft-tray" aria-labelledby="drafts-title">
+      <h2 id="drafts-title" className="draft-tray__title">
+        Drafts <span className="shelf__count">({drafts.length})</span>
+      </h2>
+      <ul className="draft-tray__list">
+        {drafts.map((letter) => (
+          <li key={letter.id}>
+            <Link to={`/letters/${letter.id}`} className="draft-tray__item">
+              <span className="draft-tray__subject">{letter.subject || 'Untitled letter'}</span>
+              <span className="draft-tray__meta">
+                {letter.deliverAt ? `for ${formatDateTime(letter.deliverAt, timeZone, { short: true })}` : 'no date yet'}
+              </span>
+            </Link>
+          </li>
         ))}
       </ul>
     </section>
@@ -94,36 +116,42 @@ export function LettersPage() {
     });
 
   const items = letters.data ?? [];
-  const upcoming = items.filter((l) => ['scheduled', 'sealed', 'sending'].includes(l.phase));
-  const drafts = items.filter((l) => l.phase === 'draft' || l.phase === 'failed');
-  const opened = items.filter((l) => l.phase === 'due' || l.phase === 'sent').reverse();
+  const shelves = sortShelves(items);
 
   return (
-    <section className="page">
+    <section className="page page--capsule">
       <header className="page__header">
-        <h1 className="page__title">Letter to My Future</h1>
+        <p className="page__eyebrow">The tower</p>
+        <h1 className="page__title">Time capsule</h1>
         <p className="page__intro">
-          Write to yourself now and seal it until a date you choose. You can change a scheduled letter until 24 hours
-          before it opens.
+          Write to future you and seal it until a day you choose. It waits up here and opens on that day.
         </p>
       </header>
 
-      <DeliveryBanner />
+      {letters.isPending ? (
+        <SectionLoading label="Loading letters" />
+      ) : letters.isError ? (
+        <SectionError error={letters.error} onRetry={letters.refetch} what="your letters" />
+      ) : (
+        <Shelf
+          id="ready-title"
+          title="Ready to open"
+          intro="Past you left these here. Open one whenever you feel like it."
+          letters={shelves.ready}
+          timeZone={timeZone}
+          state="ready"
+        />
+      )}
 
       <section className="presets" aria-labelledby="presets-title">
         <h2 id="presets-title" className="section-title">
-          Start a letter
+          Write a new letter
         </h2>
         {create.isError ? <FormAlert>Couldn't start a letter. {create.error.message}</FormAlert> : null}
         <ul className="preset-list">
           {LETTER_PRESETS.map((preset) => (
             <li key={preset.id}>
-              <button
-                type="button"
-                className="preset"
-                onClick={() => start(preset)}
-                disabled={create.isPending}
-              >
+              <button type="button" className="preset" onClick={() => start(preset)} disabled={create.isPending}>
                 <span className="preset__label">{preset.label}</span>
                 <span className="preset__detail">{preset.detail}</span>
               </button>
@@ -132,22 +160,20 @@ export function LettersPage() {
         </ul>
       </section>
 
-      {letters.isPending ? (
-        <SectionLoading label="Loading letters" />
-      ) : letters.isError ? (
-        <SectionError error={letters.error} onRetry={letters.refetch} what="your letters" />
-      ) : items.length === 0 ? (
-        <div className="empty">
-          <p className="empty__label">No letters yet</p>
-          <p className="empty__text">Pick a starting point above. It's saved as a draft until you seal it.</p>
-        </div>
-      ) : (
-        <>
-          <LetterGroup title="Waiting to open" letters={upcoming} timeZone={timeZone} />
-          <LetterGroup title="Drafts" letters={drafts} timeZone={timeZone} />
-          <LetterGroup title="Opened" letters={opened} timeZone={timeZone} />
-        </>
-      )}
+      {letters.isSuccess ? (
+        items.length === 0 ? (
+          <div className="empty">
+            <p className="empty__label">The shelves are empty for now</p>
+            <p className="empty__text">Pick a starting point above. It stays a draft until you seal it.</p>
+          </div>
+        ) : (
+          <>
+            <Shelf id="sealed-title" title="Sealed" letters={shelves.sealed} timeZone={timeZone} state="sealed" />
+            <Shelf id="opened-title" title="Opened" letters={shelves.opened} timeZone={timeZone} state="opened" />
+            <DraftTray drafts={shelves.drafts} timeZone={timeZone} />
+          </>
+        )
+      ) : null}
     </section>
   );
 }

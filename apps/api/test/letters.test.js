@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
 import { eq } from 'drizzle-orm';
 import { db } from '../src/db/index.js';
-import { letters } from '../src/db/schema.js';
+import { letters, moodCheckins } from '../src/db/schema.js';
 import { call, signedInClient, useTestServer } from './helpers.js';
 
 useTestServer();
@@ -155,5 +155,70 @@ describe('ownership', () => {
     assert.equal((await alice.del(`/letters/${draft.id}`)).status, 204);
     assert.equal((await alice.get(`/letters/${draft.id}`)).status, 404);
     assert.equal((await call('/letters')).status, 401);
+  });
+});
+
+describe('opening a letter remembers when it was written', () => {
+  let carol;
+  let moods;
+
+  // Written 18:00 UTC on 10 June, which is already 11 June in Jakarta (the account's zone),
+  // so the week around it runs 8 to 14 June there.
+  const WRITTEN_AT = new Date('2025-06-10T18:00:00Z');
+
+  async function unlockedLetter(client) {
+    const letter = await scheduledLetter(client, 48);
+    await db
+      .update(letters)
+      .set({ createdAt: WRITTEN_AT, deliverAt: new Date(Date.now() - HOUR) })
+      .where(eq(letters.id, letter.id));
+    return letter;
+  }
+
+  before(async () => {
+    carol = await signedInClient();
+    moods = Object.fromEntries((await carol.get('/moods')).json.items.map((m) => [m.name, m]));
+    const entry = (entryDate, moodId) => carol.post('/entries', { entryDate, moodId, content: 'x' });
+    // Anxious twice inside the week (an entry and a check-in).
+    await entry('2025-06-08', moods.Anxious.id);
+    await db.insert(moodCheckins).values({ userId: carol.json.user.id, checkinDate: '2025-06-14', moodId: moods.Anxious.id });
+    // Calm three times, but on 7 June: inside the week only if the day were read in UTC.
+    for (let i = 0; i < 3; i += 1) await entry('2025-06-07', moods.Calm.id);
+    // Happy once, inside the week.
+    await entry('2025-06-12', moods.Happy.id);
+  });
+
+  test('gives the day it was written and the feeling felt most that week', async () => {
+    const letter = await unlockedLetter(carol);
+    const r = await carol.get(`/letters/${letter.id}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.json.writtenOn, '2025-06-11', "the user's own day, not UTC");
+    assert.equal(r.json.writtenMood.name, 'Anxious');
+    assert.equal(r.json.writtenMood.emoji, moods.Anxious.emoji);
+
+    const opened = await carol.post(`/letters/${letter.id}/open`);
+    assert.equal(opened.json.writtenMood.name, 'Anxious', 'opening returns it too');
+  });
+
+  test('says nothing about a feeling when none was logged, and never uses other people\'s days', async () => {
+    const letter = await unlockedLetter(alice);
+    const r = await alice.get(`/letters/${letter.id}`);
+    assert.equal(r.json.writtenOn, '2025-06-11');
+    assert.equal(r.json.writtenMood, null);
+  });
+
+  test('a letter still waiting for its day carries no memory', async () => {
+    const letter = await scheduledLetter(carol, 72);
+    const r = await carol.get(`/letters/${letter.id}`);
+    assert.equal(r.json.writtenMood, undefined);
+    assert.equal(r.json.writtenOn, undefined);
+  });
+
+  test('opened letters are listed with when they were opened', async () => {
+    const letter = await unlockedLetter(carol);
+    await carol.post(`/letters/${letter.id}/open`);
+    const listed = (await carol.get('/letters')).json.items.find((l) => l.id === letter.id);
+    assert.ok(listed.openedAt);
+    assert.equal(listed.body, undefined);
   });
 });

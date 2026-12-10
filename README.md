@@ -191,11 +191,11 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 | GET | `/tags` | tags in use, with `entryCount` |
 | GET | `/calendar?month=YYYY-MM` | one query: the days of that month that have entries, check-ins or letters due, as `{ date, entryCount, entries: [{ id, title, excerpt, mood, moodIntensity }], checkinCount, checkins: [{ id, intensity, energyLevel, note, createdAt, mood }], latestMood, letterCount }`. `latestMood` is the mood of the day's latest check-in that named one, or `null`. Check-ins are on the user's own day (stamped when made); letters are placed on days in the user's time zone; drafts are left out |
 | GET | `/letters` | your letters without bodies, each with `phase`, `lockAt`, `canEdit`, `canSchedule`, `canCancel`, `canDelete`, `sealed` |
-| GET | `/letters/:id` | one letter; `body` is `null` while it is sealed |
+| GET | `/letters/:id` | one letter; `body` is `null` while it is sealed. Once its day has come it also carries `writtenOn` (the day it was written, in the user's time zone) and `writtenMood` (`{ id, name, emoji, color }`, the mood felt most in entries and check-ins from 3 days before to 3 days after, or `null`) |
 | POST | `/letters` | `{ subject?, body?, recipientEmail?, deliverAt? }` → 201 draft |
 | PATCH | `/letters/:id` | same fields; a draft any time, a scheduled letter only until 24 hours before `deliverAt` (409 after); never once sent |
 | POST | `/letters/:id/schedule` | seals a draft; needs a body and a future `deliverAt` (the email is optional) |
-| POST | `/letters/:id/open` | once its day has come: records the first `openedAt` and returns the letter; 409 before then |
+| POST | `/letters/:id/open` | once its day has come: records the first `openedAt` and returns the letter, with `writtenOn` and `writtenMood`; 409 before then |
 | POST | `/letters/:id/cancel` | a scheduled letter goes back to a draft |
 | DELETE | `/letters/:id` | 204; anything except a letter being sent |
 
@@ -223,7 +223,8 @@ Errors are JSON: `{ error }`, plus `issues: [{ path, message }]` for validation 
 8. **The study** (done): the **Memory collection** as a scrapbook of tilted cards with mood-coloured tape, filtered by mood chips; an editor with a pinned question card ("Show another", "Write freely"), an emoji mood grid, an energy battery and a save pill; it opens from the companion with its question, mood or the person's own words, and the first save gets the companion's "I'll keep this safe."
 9. **The garden** (done): the **Memory garden** calendar. A day with memories grows a flower in its dominant mood's colour, bigger with more memories (up to 3); a day with only check-ins shows a seed; an empty day is plain soil. The garden-plot card lists the day's memories and check-ins, offers "Find support" on a heavy day, and "Plant a memory for this day". The summary reads "Your garden bloomed on 9 days this month."
 10. **The paint shed** (done): **My emotions** as cards, each with its emoji on a tinted circle, a usage bar, "Felt 9 times this past month" and "Last felt 3 days ago". Reorder with ↑/↓ or by dragging. Adding and editing happen in a side sheet (a bottom sheet on phones) with a curated emoji grid, soft colour swatches plus a custom colour, and a live preview chip
-11. **The tower** (next): Time capsule (letters)
+11. **The tower** (done): the **Time capsule**. Letters sit on shelves: "Ready to open" glows, "Sealed" carries a wax seal and "opens in 11 months", "Opened", and a small drafts tray. Drafts save on their own like journal entries, and writing-prompt chips start a paragraph. The email is optional. Breaking the seal unfolds the letter (instant under reduced motion) under "Written on … · 6 months ago · you were feeling anxious that week", with "Find support" when that week was heavy. Every building on the island now has a sign with its name and what's inside
+12. **Settings** (next): appearance, companion, support, your collection
 
 
 ## Not built yet

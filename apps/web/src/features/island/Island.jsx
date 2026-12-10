@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { IslandCanvas } from './IslandCanvas.jsx';
-import { COLS, PLACE_STANDS, PLACES, ROWS, START, TILE, buildIsland, placeAt } from './islandMap.js';
+import { COLS, PLACE_SIGNS, PLACE_STANDS, PLACES, ROWS, START, TILE, buildIsland, placeAt } from './islandMap.js';
 import { findPath } from './pathfind.js';
 import { spriteUrl } from './sprites.js';
 
 const STEP_MS = 170;
+const MIN_SCALE = 1.25;
+// Room kept under the island for the companion's dialogue box, so it never covers the garden.
+const DIALOGUE_ROOM = 170;
 const KEY_DIRS = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
@@ -48,7 +51,9 @@ export function Island({ decorations, accent, companionKind, onArrive, walkReque
   onArriveRef.current = onArrive;
   const [showPad] = useState(isCoarsePointer);
 
-  // Whole-number scaling keeps every pixel square: 2× on phones, up to 4× on big screens.
+  // Big frames use whole-number scaling (2× to 4×) so every pixel stays square. A frame narrower
+  // than 2× scales the island to fit its width, so the whole island (garden included) stays in
+  // view; phones stop at 1.25× so the people stay big enough to tap, and the camera follows them.
   useLayoutEffect(() => {
     const el = frameRef.current;
     if (!el) return undefined;
@@ -59,7 +64,8 @@ export function Island({ decorations, accent, companionKind, onArrive, walkReque
     return () => observer.disconnect();
   }, []);
 
-  const scale = Math.max(2, Math.min(4, Math.floor(viewport.width / (COLS * TILE)) || 2));
+  const fit = viewport.width / (COLS * TILE) || 2;
+  const scale = fit >= 2 ? Math.min(4, Math.floor(fit)) : Math.max(MIN_SCALE, fit);
   const mapW = COLS * TILE * scale;
   const mapH = ROWS * TILE * scale;
   const cell = TILE * scale;
@@ -67,7 +73,9 @@ export function Island({ decorations, accent, companionKind, onArrive, walkReque
   // The camera follows the person when the island is bigger than the frame (phones, small windows).
   const clamp = (value, max) => Math.max(0, Math.min(value, max));
   const camX = mapW > viewport.width ? clamp(player.x * cell + cell / 2 - viewport.width / 2, mapW - viewport.width) : (mapW - viewport.width) / 2;
-  const camY = mapH > viewport.height ? clamp(player.y * cell + cell / 2 - viewport.height / 2, mapH - viewport.height) : (mapH - viewport.height) / 2;
+  const camY = mapH > viewport.height ? clamp(player.y * cell + cell / 2 - viewport.height / 2, mapH - viewport.height) : 0;
+  // When the whole island fits across, it sits at the top and the dialogue gets the room below it.
+  const fitsWidth = mapW <= viewport.width + 1;
 
   const step = useCallback(
     ([nx, ny]) => {
@@ -161,6 +169,7 @@ export function Island({ decorations, accent, companionKind, onArrive, walkReque
       <div
         ref={frameRef}
         className="island__frame"
+        style={fitsWidth ? { minHeight: mapH + DIALOGUE_ROOM } : undefined}
         tabIndex={0}
         role="application"
         aria-label="Your island. Use the arrow keys or WASD to walk, or the place buttons below."
@@ -174,6 +183,18 @@ export function Island({ decorations, accent, companionKind, onArrive, walkReque
           <IslandCanvas island={island} />
           {island.glows.map(([x, y]) => (
             <span key={`${x},${y}`} className="island__glow" style={sprite(x, y)} aria-hidden="true" />
+          ))}
+          {/* Signs name each place on the map; the place buttons below say the same to screen readers. */}
+          {PLACE_SIGNS.map((sign) => (
+            <span
+              key={sign.key}
+              className="island__sign"
+              style={{ left: sign.x * cell, top: sign.y * cell, fontSize: Math.max(11, Math.round(cell * 0.3)) }}
+              aria-hidden="true"
+            >
+              <span className="island__sign-label">{sign.label}</span>
+              <span className="island__sign-page">{sign.page}</span>
+            </span>
           ))}
           <img
             className="island__sprite island__sprite--buddy"

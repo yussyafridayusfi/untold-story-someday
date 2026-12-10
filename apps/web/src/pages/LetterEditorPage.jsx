@@ -1,19 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router';
 import { Field, FormAlert } from '../components/Form.jsx';
 import { SectionError, SectionLoading } from '../components/QueryStatus.jsx';
+import { SupportSheet } from '../components/SupportSheet.jsx';
+import { WRITING_PROMPTS, insertPrompt, isHeavyMemory, opensLine, writtenLine } from '../features/letters/capsule.js';
 import {
+  letterKeys,
   useCancelLetter,
   useDeleteLetter,
   useLetter,
+  useOpenLetter,
   useSaveLetter,
   useScheduleLetter,
 } from '../features/letters/useLetters.js';
-import { fieldErrors } from '../lib/api.js';
-import { formatDateTime, isoToZonedInput, relativeTime, zonedInputToIso } from '../lib/dates.js';
-import { DeliveryBanner, letterStatus } from './LettersPage.jsx';
+import { api, fieldErrors } from '../lib/api.js';
+import { formatDateTime, formatTime, isoToZonedInput, relativeTime, zonedInputToIso } from '../lib/dates.js';
+import { EnvelopeArt, letterStatus } from './LettersPage.jsx';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const AUTOSAVE_MS = 5000;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const formFromLetter = (letter, timeZone) => ({
@@ -30,18 +36,46 @@ const toBody = (form, timeZone) => ({
   deliverAt: form.deliverLocal ? zonedInputToIso(form.deliverLocal, timeZone) : null,
 });
 
-/** The same checks the API makes before a letter can be scheduled, so mistakes show at once. */
-function scheduleErrors(form, timeZone) {
+/** What any save needs: a well-formed email if one is given. */
+function draftErrors(form) {
   const errors = {};
+  if (form.recipientEmail.trim() && !EMAIL.test(form.recipientEmail.trim())) {
+    errors.recipientEmail = ['Enter a valid email address, or leave it empty'];
+  }
+  if (form.subject.length > 200) errors.subject = ['Subject must be at most 200 characters'];
+  return errors;
+}
+
+/** The same checks the API makes before a letter can be sealed, so mistakes show at once. */
+function scheduleErrors(form, timeZone) {
+  const errors = draftErrors(form);
   if (!form.body.trim()) errors.body = ['Write something before sealing the letter'];
-  if (!form.recipientEmail.trim()) errors.recipientEmail = ['Add the email it should go to'];
-  else if (!EMAIL.test(form.recipientEmail.trim())) errors.recipientEmail = ['Enter a valid email address'];
-  if (!form.deliverLocal) errors.deliverAt = ['Pick a delivery date and time'];
+  if (!form.deliverLocal) errors.deliverAt = ['Pick the day it should open'];
   else if (new Date(zonedInputToIso(form.deliverLocal, timeZone)) <= new Date()) errors.deliverAt = ['Pick a time in the future'];
   return errors;
 }
 
-/** A two-step button for actions worth a second look (delete, cancel delivery). */
+function saveText(status, lastSavedAt, errorMessage, now) {
+  switch (status) {
+    case 'dirty':
+      return 'Not saved yet';
+    case 'saving':
+      return 'Saving…';
+    case 'saved':
+      if (!lastSavedAt) return 'Saves on its own as you write';
+      return now - lastSavedAt < 60_000 ? 'Saved just now' : `Saved at ${formatTime(lastSavedAt)}`;
+    case 'invalid':
+      return 'Not saved: check the highlighted field';
+    case 'gone':
+      return 'This letter no longer exists';
+    case 'error':
+      return `Couldn't save (${errorMessage}), will retry`;
+    default:
+      return '';
+  }
+}
+
+/** A two-step button for actions worth a second look (delete, unseal). */
 function ConfirmButton({ label, question, confirmLabel, onConfirm, pending, tone = 'ghost' }) {
   const [asking, setAsking] = useState(false);
   if (!asking) {
@@ -68,28 +102,180 @@ function ConfirmButton({ label, question, confirmLabel, onConfirm, pending, tone
   );
 }
 
-// ---------- Writing (draft, or a scheduled letter opened to edit) ----------
+function PromptChips({ onPick }) {
+  return (
+    <div className="prompt-chips" role="group" aria-label="Writing prompts">
+      <p className="prompt-chips__label">Stuck? Start a paragraph with</p>
+      <ul className="prompt-chips__list">
+        {WRITING_PROMPTS.map((prompt) => (
+          <li key={prompt}>
+            <button type="button" className="prompt-chip" onClick={() => onPick(prompt)}>
+              {prompt}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// ---------- Writing (a draft, or a sealed letter opened to change) ----------
 
 function LetterForm({ letter, timeZone, onClose, focusBody }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const isScheduled = letter.status === 'scheduled';
   const [form, setForm] = useState(() => formFromLetter(letter, timeZone));
   const [errors, setErrors] = useState({});
-  const [dirty, setDirty] = useState(false);
-  const [notice, setNotice] = useState(null);
+  const [status, setStatus] = useState('saved');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [lastSavedAt, setLastSavedAt] = useState(null);
+  const [scheduledDirty, setScheduledDirty] = useState(false);
   const bodyRef = useRef(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 20_000);
+    return () => clearInterval(timer);
+  }, []);
 
-  const save = useSaveLetter();
   const schedule = useScheduleLetter();
+  const saveScheduled = useSaveLetter();
   const cancel = useCancelLetter();
   const remove = useDeleteLetter();
-  const failure = [save, schedule, cancel, remove].find((m) => m.isError)?.error;
+  const failure = [schedule, saveScheduled, cancel, remove].find((m) => m.isError)?.error;
 
-  const update = (key) => (event) => {
-    setForm((prev) => ({ ...prev, [key]: event.target.value }));
-    setDirty(true);
-    setNotice(null);
+  // Drafts save on their own, on the journal editor's pattern. A sealed letter being changed
+  // does not: half an edit must never be what opens on its day, so it saves only on "Seal again".
+  const autosave = !isScheduled;
+  const formRef = useRef(form);
+  formRef.current = form;
+  const version = useRef(0); // bumps on every edit
+  const savedVersion = useRef(0); // the edit count the server has
+  const rejectedVersion = useRef(-1); // a version the server refused; don't resend it unchanged
+  const saving = useRef(false);
+  const done = useRef(false); // sealed or deleted: nothing more to save
+
+  const draftMutation = useMutation({
+    mutationFn: (body) => api(`/letters/${letter.id}`, { method: 'PATCH', body }),
+  });
+
+  const edit = (changes) => {
+    setForm((prev) => ({ ...prev, ...changes }));
+    if (autosave) {
+      version.current += 1;
+      setStatus('dirty');
+    } else {
+      setScheduledDirty(true);
+    }
   };
+  const update = (key) => (event) => edit({ [key]: event.target.value });
+
+  const save = useCallback(async () => {
+    if (!autosave || saving.current || done.current) return;
+    const snapshotVersion = version.current;
+    if (snapshotVersion === savedVersion.current || snapshotVersion === rejectedVersion.current) return;
+    const snapshot = formRef.current;
+    const clientErrors = draftErrors(snapshot);
+    if (Object.keys(clientErrors).length) {
+      setErrors(clientErrors);
+      rejectedVersion.current = snapshotVersion;
+      setStatus('invalid');
+      return;
+    }
+    saving.current = true;
+    setStatus('saving');
+    try {
+      const saved = await draftMutation.mutateAsync(toBody(snapshot, timeZone));
+      queryClient.setQueryData(letterKeys.detail(saved.id), saved);
+      queryClient.invalidateQueries({ queryKey: letterKeys.list });
+      savedVersion.current = snapshotVersion;
+      setErrors({});
+      setLastSavedAt(new Date());
+      setStatus(version.current === snapshotVersion ? 'saved' : 'dirty');
+    } catch (error) {
+      if (error.status === 400) {
+        setErrors(fieldErrors(error));
+        rejectedVersion.current = snapshotVersion;
+        setStatus('invalid');
+      } else if (error.status === 404) {
+        setStatus('gone');
+        savedVersion.current = Infinity;
+      } else if (error.status === 409) {
+        done.current = true; // sealed elsewhere; the page reloads it
+        queryClient.invalidateQueries({ queryKey: letterKeys.detail(letter.id) });
+      } else if (error.status !== 401) {
+        setErrorMessage(error.status === 0 ? "can't reach the server" : error.message.replace(/\.$/, ''));
+        setStatus('error');
+      }
+    } finally {
+      saving.current = false;
+    }
+  }, [autosave, draftMutation, letter.id, queryClient, timeZone]);
+
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  useEffect(() => {
+    if (!autosave) return undefined;
+    const timer = setInterval(() => saveRef.current(), AUTOSAVE_MS);
+    return () => clearInterval(timer);
+  }, [autosave]);
+
+  // Leaving: flush unsaved changes. keepalive lets the request finish even if the tab is closing.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    const pending = () =>
+      !done.current && version.current !== savedVersion.current && version.current !== rejectedVersion.current;
+    const flush = () => {
+      if (!autosave || !pending()) return;
+      const snapshot = formRef.current;
+      if (Object.keys(draftErrors(snapshot)).length) return;
+      const flushVersion = version.current;
+      // Only count it as saved once the server says so: pagehide also fires when a phone switches
+      // apps and the page is later restored, and a failed flush must leave autosave something to retry.
+      api(`/letters/${letter.id}`, { method: 'PATCH', body: toBody(snapshot, timeZone), keepalive: true })
+        .then((saved) => {
+          savedVersion.current = Math.max(savedVersion.current, flushVersion);
+          queryClient.setQueryData(letterKeys.detail(saved.id), saved);
+          queryClient.invalidateQueries({ queryKey: letterKeys.list });
+          if (mounted.current) {
+            setLastSavedAt(new Date());
+            setStatus(version.current === flushVersion ? 'saved' : 'dirty');
+          }
+        })
+        .catch(() => {});
+    };
+    const warnIfUnsaved = (event) => {
+      if (pending() || saving.current) event.preventDefault();
+    };
+    const onPageHide = () => flush();
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('beforeunload', warnIfUnsaved);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('beforeunload', warnIfUnsaved);
+      mounted.current = false;
+      // Wait a tick: React's dev-mode double mount also runs this cleanup, and the editor isn't
+      // really gone then. Only flush if it still isn't mounted.
+      setTimeout(() => {
+        if (!mounted.current) flush();
+      }, 0);
+    };
+  }, [autosave, letter.id, queryClient, timeZone]);
+
+  // Ctrl/Cmd+S saves now instead of opening the browser's save dialog.
+  useEffect(() => {
+    if (!autosave) return undefined;
+    const onKeyDown = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        saveRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [autosave]);
 
   // Starting from a preset: the cursor goes to the end of the opening line, ready to write.
   useEffect(() => {
@@ -99,55 +285,91 @@ function LetterForm({ letter, timeZone, onClose, focusBody }) {
     el.setSelectionRange(el.value.length, el.value.length);
   }, [focusBody]);
 
-  // Don't lose an unsaved letter to a closed tab.
+  // A scheduled letter being changed: warn before a closed tab loses it.
   useEffect(() => {
+    if (autosave) return undefined;
     const warn = (event) => {
-      if (dirty) event.preventDefault();
+      if (scheduledDirty) event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  }, [autosave, scheduledDirty]);
 
-  const handleError = (error) => setErrors(fieldErrors(error));
-
-  const onSave = () => {
-    if (isScheduled) {
-      const problems = scheduleErrors(form, timeZone);
-      setErrors(problems);
-      if (Object.keys(problems).length) return;
-    }
-    save.mutate(
-      { id: letter.id, ...toBody(form, timeZone) },
-      {
-        onSuccess: () => {
-          setDirty(false);
-          setErrors({});
-          if (isScheduled) onClose?.();
-          else setNotice('Draft saved.');
-        },
-        onError: handleError,
-      },
-    );
+  // Where the caret last was in the letter, so a prompt picked by mouse or keyboard lands there.
+  const caretRef = useRef(null);
+  const pendingCaret = useRef(null);
+  const pickPrompt = (prompt) => {
+    const caret = Math.min(caretRef.current ?? form.body.length, form.body.length);
+    const next = insertPrompt(form.body, prompt, caret);
+    pendingCaret.current = next.caret;
+    edit({ body: next.body });
   };
+  // Back into the letter in the same commit, so the next key typed goes there and never
+  // presses the chip again.
+  useLayoutEffect(() => {
+    const caret = pendingCaret.current;
+    const el = bodyRef.current;
+    if (caret == null || !el) return;
+    pendingCaret.current = null;
+    el.focus();
+    el.setSelectionRange(caret, caret);
+    caretRef.current = caret;
+  }, [form.body]);
 
-  const onSchedule = () => {
+  const onSeal = () => {
     const problems = scheduleErrors(form, timeZone);
     setErrors(problems);
     if (Object.keys(problems).length) return;
+    if (isScheduled) {
+      saveScheduled.mutate(
+        { id: letter.id, ...toBody(form, timeZone) },
+        {
+          onSuccess: () => {
+            setScheduledDirty(false);
+            onClose?.();
+          },
+          onError: (error) => setErrors(fieldErrors(error)),
+        },
+      );
+      return;
+    }
+    done.current = true; // the seal carries the newest words; autosave stands down
     schedule.mutate(
       { id: letter.id, ...toBody(form, timeZone) },
-      { onSuccess: () => setDirty(false), onError: handleError },
+      {
+        onSuccess: () => {
+          savedVersion.current = version.current;
+        },
+        onError: (error) => {
+          done.current = false;
+          setErrors(fieldErrors(error));
+        },
+      },
     );
   };
 
   const deliverIso = form.deliverLocal ? zonedInputToIso(form.deliverLocal, timeZone) : null;
   const sealsImmediately = deliverIso && new Date(deliverIso) > new Date() && new Date(deliverIso) - new Date() < DAY_MS;
-  const busy = save.isPending || schedule.isPending;
+  const busy = schedule.isPending || saveScheduled.isPending;
+  const canSaveNow = status === 'dirty' || status === 'error';
 
   return (
     <form className="letter-form" onSubmit={(event) => event.preventDefault()} noValidate>
-      {failure && !failure.issues.length ? <FormAlert>{failure.message}</FormAlert> : null}
-      {notice ? <FormAlert tone="info">{notice}</FormAlert> : null}
+      {autosave ? (
+        <div className="letter-form__status">
+          <p className={`save-status save-status--${status}`} role="status" aria-live="polite">
+            <span className="save-status__dot" aria-hidden="true" />
+            {saveText(status, lastSavedAt, errorMessage, now)}
+          </p>
+          {canSaveNow ? (
+            <button type="button" className="btn btn--secondary btn--small" onClick={() => saveRef.current()}>
+              Save now
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {failure && !failure.issues?.length ? <FormAlert>{failure.message}</FormAlert> : null}
+      {status === 'gone' ? <FormAlert>This letter was deleted, so changes here can't be saved.</FormAlert> : null}
 
       <div className="letter-form__meta">
         <Field label="Subject" errors={errors.subject}>
@@ -155,25 +377,13 @@ function LetterForm({ letter, timeZone, onClose, focusBody }) {
             <input {...props} className="input" value={form.subject} onChange={update('subject')} maxLength={200} />
           )}
         </Field>
-        <Field label="Send to" errors={errors.recipientEmail} hint="Used once email delivery is turned on.">
-          {(props) => (
-            <input
-              {...props}
-              type="email"
-              className="input"
-              value={form.recipientEmail}
-              onChange={update('recipientEmail')}
-              autoComplete="email"
-            />
-          )}
-        </Field>
         <Field
           label="Opens on"
           errors={errors.deliverAt}
           hint={
             sealsImmediately
-              ? 'Less than 24 hours away, so it will be sealed straight away and can no longer be changed.'
-              : `Time zone: ${timeZone}. You can change it until 24 hours before.`
+              ? 'Less than 24 hours away, so it locks as soon as you seal it.'
+              : `Your time zone: ${timeZone}. You can change it until 24 hours before.`
           }
         >
           {(props) => (
@@ -186,7 +396,25 @@ function LetterForm({ letter, timeZone, onClose, focusBody }) {
             />
           )}
         </Field>
+        <Field
+          label="Email (optional)"
+          errors={errors.recipientEmail}
+          hint="Letters open here in the tower on their day. Email copies come later."
+        >
+          {(props) => (
+            <input
+              {...props}
+              type="email"
+              className="input"
+              value={form.recipientEmail}
+              onChange={update('recipientEmail')}
+              autoComplete="email"
+            />
+          )}
+        </Field>
       </div>
+
+      <PromptChips onPick={pickPrompt} />
 
       <Field label="Letter" errors={errors.body}>
         {(props) => (
@@ -196,6 +424,9 @@ function LetterForm({ letter, timeZone, onClose, focusBody }) {
             className="input letter-form__body"
             value={form.body}
             onChange={update('body')}
+            onSelect={(event) => {
+              caretRef.current = event.target.selectionStart;
+            }}
             rows={16}
             placeholder="Dear me,"
           />
@@ -203,32 +434,21 @@ function LetterForm({ letter, timeZone, onClose, focusBody }) {
       </Field>
 
       <div className="letter-form__actions">
+        <button type="button" className="btn btn--primary" onClick={onSeal} disabled={busy || status === 'gone'}>
+          {busy ? 'Sealing…' : isScheduled ? 'Seal it again' : 'Seal the letter'}
+        </button>
         {isScheduled ? (
-          <>
-            <button type="button" className="btn btn--primary" onClick={onSave} disabled={busy}>
-              {save.isPending ? 'Saving…' : 'Save and seal again'}
-            </button>
-            <button type="button" className="btn btn--ghost" onClick={onClose} disabled={busy}>
-              Close without saving
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="btn btn--primary" onClick={onSchedule} disabled={busy}>
-              {schedule.isPending ? 'Sealing…' : 'Seal and schedule'}
-            </button>
-            <button type="button" className="btn btn--secondary" onClick={onSave} disabled={busy || !dirty}>
-              {save.isPending ? 'Saving…' : dirty ? 'Save draft' : 'Draft saved'}
-            </button>
-          </>
-        )}
+          <button type="button" className="btn btn--ghost" onClick={onClose} disabled={busy}>
+            Close without changes
+          </button>
+        ) : null}
         <span className="letter-form__spacer" />
         {isScheduled ? (
           <ConfirmButton
-            label="Cancel delivery"
-            question="Turn it back into a draft? It won't open on its date until you schedule it again."
-            confirmLabel="Cancel delivery"
-            onConfirm={() => cancel.mutate(letter.id, { onSuccess: () => setDirty(false) })}
+            label="Unseal"
+            question="Turn it back into a draft? It won't open on its day until you seal it again."
+            confirmLabel="Unseal it"
+            onConfirm={() => cancel.mutate(letter.id, { onSuccess: () => setScheduledDirty(false) })}
             pending={cancel.isPending}
           />
         ) : (
@@ -236,14 +456,15 @@ function LetterForm({ letter, timeZone, onClose, focusBody }) {
             label="Delete letter"
             question="Delete this letter for good? This can't be undone."
             confirmLabel="Delete letter"
-            onConfirm={() =>
+            onConfirm={() => {
+              done.current = true;
               remove.mutate(letter.id, {
-                onSuccess: () => {
-                  setDirty(false);
-                  navigate('/letters', { replace: true });
+                onSuccess: () => navigate('/letters', { replace: true }),
+                onError: () => {
+                  done.current = false;
                 },
-              })
-            }
+              });
+            }}
             pending={remove.isPending}
           />
         )}
@@ -252,49 +473,46 @@ function LetterForm({ letter, timeZone, onClose, focusBody }) {
   );
 }
 
-// ---------- Sealed (scheduled or locked) ----------
+// ---------- Sealed ----------
 
 function SealedLetter({ letter, timeZone, onOpen }) {
   const cancel = useCancelLetter();
   const editable = letter.phase === 'scheduled';
   return (
     <div className="envelope">
-      <span className="envelope__seal" aria-hidden="true" />
-      <p className="envelope__label">Sealed until</p>
+      <EnvelopeArt state="sealed" size="large" />
+      <p className="envelope__label">Sealed. It {opensLine(letter.deliverAt)}.</p>
       <p className="envelope__date">
         <time dateTime={letter.deliverAt}>{formatDateTime(letter.deliverAt, timeZone)}</time>
       </p>
-      <p className="envelope__relative">Opens {relativeTime(letter.deliverAt)}</p>
-      <dl className="envelope__facts">
-        <div>
-          <dt>Subject</dt>
-          <dd>{letter.subject || 'Untitled letter'}</dd>
-        </div>
-        <div>
-          <dt>Send to</dt>
-          <dd>{letter.recipientEmail}</dd>
-        </div>
-      </dl>
+      {letter.recipientEmail ? (
+        <dl className="envelope__facts">
+          <div>
+            <dt>Email</dt>
+            <dd>{letter.recipientEmail}</dd>
+          </div>
+        </dl>
+      ) : null}
       <p className="envelope__note">
         {editable
-          ? `You can open it and make changes until ${formatDateTime(letter.lockAt, timeZone, { short: true })}.`
-          : 'It is locked now: letters cannot be changed in the 24 hours before they open.'}
+          ? `You can still open it to make changes until ${formatDateTime(letter.lockAt, timeZone, { short: true })}.`
+          : "It's locked now. Letters can't be changed in the last 24 hours before they open."}
       </p>
       {cancel.isError ? <FormAlert>{cancel.error.message}</FormAlert> : null}
       <div className="panel__actions envelope__actions">
         {editable ? (
           <button type="button" className="btn btn--primary" onClick={onOpen}>
-            Open to edit
+            Make changes
           </button>
         ) : null}
         <ConfirmButton
-          label="Cancel delivery"
+          label="Unseal"
           question={
             editable
-              ? "Turn it back into a draft? It won't open on its date until you schedule it again."
+              ? "Turn it back into a draft? It won't open on its day until you seal it again."
               : 'Turn it back into a draft? This unseals it, so you can read and change it again.'
           }
-          confirmLabel="Cancel delivery"
+          confirmLabel="Unseal it"
           onConfirm={() => cancel.mutate(letter.id)}
           pending={cancel.isPending}
         />
@@ -303,34 +521,77 @@ function SealedLetter({ letter, timeZone, onOpen }) {
   );
 }
 
+// ---------- Ready to open ----------
+
+function ReadyLetter({ letter, onOpened }) {
+  const open = useOpenLetter();
+  return (
+    <div className="envelope envelope--ready">
+      <EnvelopeArt state="ready" size="large" />
+      <p className="envelope__label">{letter.subject || 'A letter from past you'}</p>
+      <p className="envelope__date">Written {relativeTime(letter.createdAt)}</p>
+      <p className="envelope__note">Its day has come. Open it whenever you're ready.</p>
+      {open.isError ? <FormAlert>Couldn't open it. {open.error.message}</FormAlert> : null}
+      <div className="panel__actions envelope__actions">
+        <button
+          type="button"
+          className="btn btn--primary"
+          onClick={() => open.mutate(letter.id, { onSuccess: onOpened })}
+          disabled={open.isPending}
+        >
+          {open.isPending ? 'Opening…' : 'Break the seal'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ---------- Opened ----------
 
-function OpenedLetter({ letter, timeZone }) {
+function OpenedLetter({ letter, unfold, onFindSupport }) {
   const navigate = useNavigate();
   const remove = useDeleteLetter();
+  const headingRef = useRef(null);
+
+  // Just opened: take focus to the letter so it is read next, not the button that has gone.
+  useEffect(() => {
+    if (unfold) headingRef.current?.focus();
+  }, [unfold]);
+
   return (
-    <article className="opened-letter">
-      <p className="opened-letter__meta">
-        Written {formatDateTime(letter.createdAt, timeZone, { short: true })}
-        {' · '}
-        opened {formatDateTime(letter.deliverAt, timeZone, { short: true })}
-      </p>
-      <h2 className="opened-letter__subject">{letter.subject || 'Untitled letter'}</h2>
-      <div className="opened-letter__body">{letter.body}</div>
-      {letter.phase === 'due' ? (
-        <p className="opened-letter__note">Email delivery isn't enabled yet, so it opened here instead.</p>
+    <div className={`letter-reveal${unfold ? ' letter-reveal--unfold' : ''}`}>
+      {unfold ? (
+        <span className="broken-seal" aria-hidden="true">
+          <span className="broken-seal__half broken-seal__half--left" />
+          <span className="broken-seal__half broken-seal__half--right" />
+        </span>
       ) : null}
-      {remove.isError ? <FormAlert>{remove.error.message}</FormAlert> : null}
-      <div className="panel__actions">
-        <ConfirmButton
-          label="Delete letter"
-          question="Delete this letter for good? This can't be undone."
-          confirmLabel="Delete letter"
-          onConfirm={() => remove.mutate(letter.id, { onSuccess: () => navigate('/letters', { replace: true }) })}
-          pending={remove.isPending}
-        />
-      </div>
-    </article>
+      <article className="opened-letter" aria-labelledby="opened-letter-title">
+        <p className="opened-letter__meta">{writtenLine(letter)}</p>
+        <h2 id="opened-letter-title" className="opened-letter__subject" ref={headingRef} tabIndex={-1}>
+          {letter.subject || 'Untitled letter'}
+        </h2>
+        <div className="opened-letter__body">{letter.body}</div>
+        {isHeavyMemory(letter) ? (
+          <div className="opened-letter__support">
+            <p>That week was a heavy one. If some of it is still with you, you don't have to carry it alone.</p>
+            <button type="button" className="btn btn--secondary btn--small" onClick={onFindSupport}>
+              Find support
+            </button>
+          </div>
+        ) : null}
+        {remove.isError ? <FormAlert>{remove.error.message}</FormAlert> : null}
+        <div className="panel__actions">
+          <ConfirmButton
+            label="Delete letter"
+            question="Delete this letter for good? This can't be undone."
+            confirmLabel="Delete letter"
+            onConfirm={() => remove.mutate(letter.id, { onSuccess: () => navigate('/letters', { replace: true }) })}
+            pending={remove.isPending}
+          />
+        </div>
+      </article>
+    </div>
   );
 }
 
@@ -343,8 +604,10 @@ export function LetterEditorPage() {
   const timeZone = settings?.timezone ?? 'UTC';
   const letter = useLetter(letterId);
   const [editing, setEditing] = useState(false);
+  const [justOpened, setJustOpened] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
 
-  // A cancelled or newly scheduled letter changes view; leave edit mode when its status changes.
+  // A newly sealed or unsealed letter changes view; leave edit mode when its status changes.
   const status = letter.data?.status;
   useEffect(() => setEditing(false), [status]);
 
@@ -363,7 +626,7 @@ export function LetterEditorPage() {
             <p className="empty__label">Letter not found</p>
             <p className="empty__text">It may have been deleted.</p>
             <Link to="/letters" className="btn btn--secondary btn--small empty__action">
-              All letters
+              Back to the time capsule
             </Link>
           </div>
         ) : (
@@ -376,36 +639,50 @@ export function LetterEditorPage() {
   const data = letter.data;
   const info = letterStatus(data, timeZone);
   const writable = data.phase === 'draft' || data.phase === 'failed' || (data.phase === 'scheduled' && editing);
+  const unlocked = data.phase === 'due' || data.phase === 'sent';
+
+  let view;
+  if (writable) {
+    view = (
+      <LetterForm
+        key={`${data.id}-${data.status}-${editing}`}
+        letter={data}
+        timeZone={timeZone}
+        onClose={() => setEditing(false)}
+        focusBody={Boolean(location.state?.justCreated) || editing}
+      />
+    );
+  } else if (unlocked && !data.openedAt) {
+    view = <ReadyLetter letter={data} onOpened={() => setJustOpened(true)} />;
+  } else if (unlocked) {
+    view = <OpenedLetter letter={data} unfold={justOpened} onFindSupport={() => setSupportOpen(true)} />;
+  } else {
+    view = <SealedLetter letter={data} timeZone={timeZone} onOpen={() => setEditing(true)} />;
+  }
 
   return (
     <section className="page page--letter">
       <div className="editor-bar">
         <Link to="/letters" className="editor-bar__back">
-          All letters
+          Time capsule
         </Link>
         <span className={`letter-status letter-status--${info.tone}`}>{info.label}</span>
       </div>
 
       <header className="page__header">
-        <p className="page__eyebrow">Letter to my future</p>
-        <h1 className="page__title">{data.subject || 'Untitled letter'}</h1>
+        <p className="page__eyebrow">{writable ? 'A letter to future you' : 'The tower'}</p>
+        <h1 className="page__title">
+          {unlocked ? (data.openedAt ? 'A letter from past you' : 'Ready to open') : data.subject || 'Untitled letter'}
+        </h1>
       </header>
 
-      <DeliveryBanner />
+      <p className="visually-hidden" role="status" aria-live="polite">
+        {justOpened ? 'The seal is broken. The letter is open.' : ''}
+      </p>
 
-      {writable ? (
-        <LetterForm
-          key={`${data.id}-${data.status}-${editing}`}
-          letter={data}
-          timeZone={timeZone}
-          onClose={() => setEditing(false)}
-          focusBody={Boolean(location.state?.justCreated) || editing}
-        />
-      ) : data.phase === 'scheduled' || data.phase === 'sealed' || data.phase === 'sending' ? (
-        <SealedLetter letter={data} timeZone={timeZone} onOpen={() => setEditing(true)} />
-      ) : (
-        <OpenedLetter letter={data} timeZone={timeZone} />
-      )}
+      {view}
+
+      <SupportSheet open={supportOpen} onClose={() => setSupportOpen(false)} supportContact={settings?.supportContact} />
     </section>
   );
 }

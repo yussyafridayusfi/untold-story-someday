@@ -276,3 +276,12 @@ export const PLACE_STANDS = [
   ...BUILDINGS.map((b) => ({ key: b.key, stand: b.stand, to: b.to })),
   { key: 'garden', stand: GARDEN.gate, to: GARDEN.to },
 ];
+
+/**
+ * A sign over each place, so it's clear what every house holds before walking there.
+ * x, y are in tiles: the middle of the place's top edge, where the sign hangs.
+ */
+export const PLACE_SIGNS = [
+  ...BUILDINGS.map((b) => ({ key: b.key, x: b.x + b.tiles[0].length / 2, y: b.y, ...PLACES[b.key] })),
+  { key: 'garden', x: GARDEN.x + GARDEN.w / 2, y: GARDEN.y, ...PLACES.garden },
+];
