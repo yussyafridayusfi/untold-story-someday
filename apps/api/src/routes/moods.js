@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, isUniqueViolation } from '../db/index.js';
-import { journalEntries, moods } from '../db/schema.js';
+import { moods } from '../db/schema.js';
 import { badRequest, conflict, notFound } from '../lib/http-error.js';
-import { recordProgress } from '../lib/progress.js';
+import { recordProgress, userTodaySql } from '../lib/progress.js';
 import { emojiSchema, hexColorSchema, moodNameSchema, uuidParam } from '../lib/validators.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validate } from '../middleware/validate.js';
@@ -45,15 +45,44 @@ const orderBody = z.object({
 
 const duplicateName = () => conflict('You already have a mood with this name');
 
-// All moods, archived included (the page lists those separately), with how many entries use each.
+/**
+ * All moods, archived included (the page lists those separately), each with:
+ * - entryCount: entries that use it, ever;
+ * - last30Count: times it was felt in the last 30 days (today and the 29 before, in the user's time
+ *   zone), counting entries and check-ins together;
+ * - lastUsedAt: the last day (YYYY-MM-DD) an entry or check-in used it, or null. Entries dated in the
+ *   future don't count as felt yet.
+ */
 router.get('/', async (req, res) => {
-  const rows = await db
-    .select({ ...moodColumns, entryCount: count(journalEntries.id) })
-    .from(moods)
-    .leftJoin(journalEntries, and(eq(journalEntries.moodId, moods.id), eq(journalEntries.userId, req.userId)))
-    .where(eq(moods.userId, req.userId))
-    .groupBy(moods.id)
-    .orderBy(asc(moods.sortOrder), asc(moods.name));
+  const userId = req.userId;
+  const { rows } = await db.execute(sql`
+    with today as (select ${userTodaySql(userId)} as d),
+    uses as (
+      select mood_id, entry_date as day, true as is_entry
+      from journal_entries
+      where user_id = ${userId} and mood_id is not null
+      union all
+      select mood_id, checkin_date, false
+      from mood_checkins
+      where user_id = ${userId} and mood_id is not null
+    )
+    select
+      m.id,
+      m.name,
+      m.emoji,
+      m.color,
+      m.is_default as "isDefault",
+      m.is_archived as "isArchived",
+      m.sort_order as "sortOrder",
+      count(*) filter (where u.is_entry)::int as "entryCount",
+      count(*) filter (where u.day between (select d from today) - 29 and (select d from today))::int as "last30Count",
+      to_char(max(u.day) filter (where u.day <= (select d from today)), 'YYYY-MM-DD') as "lastUsedAt"
+    from moods m
+    left join uses u on u.mood_id = m.id
+    where m.user_id = ${userId}
+    group by m.id
+    order by m.sort_order, m.name
+  `);
   res.json({ items: rows });
 });
 
@@ -75,7 +104,7 @@ router.post('/', validate({ body: createBody }), async (req, res) => {
       await recordProgress(tx, req.userId);
       return row;
     });
-    res.status(201).json({ ...mood, entryCount: 0 });
+    res.status(201).json({ ...mood, entryCount: 0, last30Count: 0, lastUsedAt: null });
   } catch (err) {
     if (isUniqueViolation(err, 'moods_user_id_name_unique')) throw duplicateName();
     throw err;

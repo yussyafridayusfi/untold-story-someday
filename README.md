@@ -178,7 +178,7 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 | POST | `/progress/achievements/seen` | `{ keys }` → 204, after the celebration was shown |
 | GET | `/home` | the island in one call: day of year, chapter and its title, days since the last visit, today's mood, quests, 14-day mood journey, 4 recent memories, letters ready to open, unseen achievements, decorations |
 | GET | `/health` | `{ ok: true }` when the DB answers |
-| GET | `/moods` | all your moods in order, archived included, each with `entryCount` |
+| GET | `/moods` | all your moods in order, archived included, each with `entryCount` (entries ever), `last30Count` (entries and check-ins together over today and the 29 days before, in your time zone) and `lastUsedAt` (the last day, `YYYY-MM-DD`, an entry or check-in used it, not counting future-dated entries; `null` if never) |
 | POST | `/moods` | `{ name, emoji, color }` → 201; added at the end; 409 if the name exists |
 | PATCH | `/moods/:id` | any of `{ name, emoji, color, isArchived }` |
 | PUT | `/moods/order` | `{ ids: [...] }` in the new order → 204 |
@@ -222,7 +222,8 @@ Errors are JSON: `{ error }`, plus `issues: [{ path, message }]` for validation 
 7. **The island** (done): "My little world", a walkable pixel island (tap, click, arrow keys/WASD or an on-screen D-pad) where each building opens a page; a companion picked at the first visit who asks how you are in a scripted dialogue and records a check-in; a HUD with the year's progress, today's mood and optional quests; gentle celebrations that light up the island
 8. **The study** (done): the **Memory collection** as a scrapbook of tilted cards with mood-coloured tape, filtered by mood chips; an editor with a pinned question card ("Show another", "Write freely"), an emoji mood grid, an energy battery and a save pill; it opens from the companion with its question, mood or the person's own words, and the first save gets the companion's "I'll keep this safe."
 9. **The garden** (done): the **Memory garden** calendar. A day with memories grows a flower in its dominant mood's colour, bigger with more memories (up to 3); a day with only check-ins shows a seed; an empty day is plain soil. The garden-plot card lists the day's memories and check-ins, offers "Find support" on a heavy day, and "Plant a memory for this day". The summary reads "Your garden bloomed on 9 days this month."
-10. **The paint shed** (next): My emotions
+10. **The paint shed** (done): **My emotions** as cards, each with its emoji on a tinted circle, a usage bar, "Felt 9 times this past month" and "Last felt 3 days ago". Reorder with ↑/↓ or by dragging. Adding and editing happen in a side sheet (a bottom sheet on phones) with a curated emoji grid, soft colour swatches plus a custom colour, and a live preview chip
+11. **The tower** (next): Time capsule (letters)
 
 
 ## Not built yet

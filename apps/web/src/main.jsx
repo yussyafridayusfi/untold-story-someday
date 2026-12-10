@@ -2,6 +2,7 @@ import '@fontsource-variable/figtree';
 import './styles/index.css';
 import './styles/journal.css';
 import './styles/calendar.css';
+import './styles/moods.css';
 import './styles/letters.css';
 import './styles/settings.css';
 import './styles/island.css';

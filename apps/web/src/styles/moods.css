@@ -1,0 +1,439 @@
+/* Phase 10: the paint shed (My emotions). Each mood is a card with its emoji on a tinted circle and a
+   bar for how often it was felt this past month. Adding and editing happen in a side sheet. */
+
+.page--moods {
+  max-width: 820px;
+}
+
+.moods-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.moods-header > div {
+  flex: 1 1 320px;
+}
+
+/* ---------- Cards ---------- */
+
+.mood-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.mood-card {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  padding: 12px 14px 12px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.mood-card[draggable='true'] {
+  cursor: grab;
+}
+
+.mood-card--dragging {
+  opacity: 0.5;
+}
+
+/* Where a dragged card will land: a line in the gap above or below. */
+.mood-card--drop-before::before,
+.mood-card--drop-after::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.mood-card--drop-before::before {
+  top: -7px;
+}
+
+.mood-card--drop-after::after {
+  bottom: -7px;
+}
+
+.mood-card__handle {
+  flex: none;
+  width: 14px;
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  text-align: center;
+  user-select: none;
+}
+
+.mood-card__badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  background: color-mix(in srgb, var(--mood) 24%, var(--surface));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mood) 60%, var(--surface));
+}
+
+.mood-card__text {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.mood-card__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.mood-card__tag {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 550;
+  line-height: 1.6;
+}
+
+.mood-card__felt {
+  font-size: 0.9rem;
+}
+
+.mood-card__last {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.usage-bar {
+  display: block;
+  height: 6px;
+  max-width: 260px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.usage-bar__fill {
+  display: block;
+  height: 100%;
+  width: calc(var(--share, 0) * 100%);
+  /* A felt mood always shows a sliver; an unfelt one shows none. */
+  min-width: min(calc(var(--share, 0) * 1000px), 6px);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--mood) 80%, var(--text));
+}
+
+.mood-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.mood-card__error {
+  flex-basis: 100%;
+  order: 3;
+}
+
+.archived {
+  margin-top: 24px;
+}
+
+.archived__summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.archived[open] .archived__summary {
+  margin-bottom: 8px;
+}
+
+.archived .mood-card {
+  background: transparent;
+  border-style: dashed;
+}
+
+/* ---------- Side sheet ---------- */
+
+.mood-sheet {
+  margin: 0 0 0 auto;
+  width: min(100vw, 440px);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--drawer-shadow);
+}
+
+.mood-sheet::backdrop {
+  background: var(--scrim);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mood-sheet[open] {
+    animation: sheet-in 200ms ease-out;
+  }
+
+  @keyframes sheet-in {
+    from {
+      transform: translateX(24px);
+      opacity: 0;
+    }
+  }
+}
+
+.mood-sheet__form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.mood-sheet__header {
+  padding: 20px 22px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mood-sheet__header .page__eyebrow {
+  margin: 0;
+}
+
+.mood-sheet__title {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.mood-sheet__body {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  padding: 18px 22px;
+  overflow-y: auto;
+}
+
+.mood-sheet__footer {
+  display: flex;
+  gap: 8px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--border);
+}
+
+.mood-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--mood) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--mood) 35%, var(--border));
+}
+
+.mood-preview__label {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.mood-preview__badge {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  background: color-mix(in srgb, var(--mood) 24%, var(--surface));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mood) 60%, var(--surface));
+}
+
+.mood-sheet__group {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.mood-sheet__group legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+/* Emoji and swatches are real radio inputs; the focus ring shows on the visible face. */
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 6px;
+}
+
+.emoji-grid__option {
+  display: block;
+}
+
+.emoji-grid__face {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 1.35rem;
+  cursor: pointer;
+}
+
+.emoji-grid__option:hover .emoji-grid__face {
+  border-color: var(--border-strong);
+}
+
+.emoji-grid__option input:checked + .emoji-grid__face {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.emoji-grid__option input:focus-visible + .emoji-grid__face,
+.swatches__option input:focus-visible + .swatches__dot {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.mood-sheet__own {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.mood-sheet__own-input {
+  width: 64px;
+  text-align: center;
+  font-size: 1.2rem;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.swatches__option {
+  display: block;
+  cursor: pointer;
+}
+
+.swatches__dot {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--swatch) 60%, var(--text));
+}
+
+.swatches__option input:checked + .swatches__dot {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--swatch) 60%, var(--text)),
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--text);
+}
+
+.custom-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.custom-color__input {
+  width: 48px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.custom-color--active .custom-color__input {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.custom-color__hex {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 600px) {
+  .mood-card {
+    padding: 10px 10px 10px 8px;
+    gap: 10px;
+  }
+
+  .mood-card__badge {
+    width: 42px;
+    height: 42px;
+    font-size: 1.3rem;
+  }
+
+  .mood-card__actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+
+  .usage-bar {
+    max-width: none;
+  }
+
+  /* The sheet comes up from the bottom and fills most of the screen. */
+  .mood-sheet {
+    margin: auto 0 0;
+    width: 100vw;
+    height: 92dvh;
+    max-height: 92dvh;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+  }
+
+  .mood-sheet__header,
+  .mood-sheet__body,
+  .mood-sheet__footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
