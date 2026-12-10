@@ -2,15 +2,22 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { Field, FormAlert } from '../components/Form.jsx';
+import { KeepsakeNote } from '../components/KeepsakeNote.jsx';
 import { SectionError, SectionLoading } from '../components/QueryStatus.jsx';
+import { companionOf } from '../features/companion/companions.js';
+import { EnergyBattery } from '../features/entries/EnergyBattery.jsx';
+import { PromptCard } from '../features/entries/PromptCard.jsx';
+import { promptByKey } from '../features/entries/prompts.js';
 import { entryKeys, useEntry, useRefreshAfterEntryChange, useTags } from '../features/entries/useEntries.js';
 import { useMoods } from '../features/moods/useMoods.js';
+import { useProgress } from '../features/progress/useHome.js';
 import { api, fieldErrors } from '../lib/api.js';
 import { formatEntryDate, formatTime, todayIn } from '../lib/dates.js';
 
 const AUTOSAVE_MS = 5000;
 const MAX_TAGS = 10;
 const LEVELS = [1, 2, 3, 4, 5];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const normalizeTag = (raw) => raw.trim().replace(/^#+/, '').replace(/\s+/g, ' ').toLowerCase().slice(0, 30);
 
@@ -24,6 +31,7 @@ const toBody = (form) => ({
   moodIntensity: form.moodIntensity,
   energyLevel: form.energyLevel,
   tags: form.tags,
+  promptKey: form.promptKey,
 });
 
 function validate(form) {
@@ -41,26 +49,28 @@ const formFromEntry = (entry) => ({
   moodIntensity: entry.moodIntensity ?? 3,
   energyLevel: entry.energyLevel ?? null,
   tags: entry.tags ?? [],
+  promptKey: entry.promptKey ?? null,
 });
 
 // ---------- Save status ----------
 
-function statusText(status, lastSavedAt, errorMessage) {
+function statusText(status, lastSavedAt, errorMessage, now) {
   switch (status) {
     case 'new':
-      return 'Saves on its own once you start writing';
+      return 'Saves on its own as you write';
     case 'dirty':
-      return 'Unsaved changes';
+      return 'Not saved yet';
     case 'saving':
       return 'Saving…';
     case 'saved':
-      return lastSavedAt ? `Saved at ${formatTime(lastSavedAt)}` : 'Saved';
+      if (!lastSavedAt) return 'Saved';
+      return now - lastSavedAt < 60_000 ? 'Saved just now' : `Saved at ${formatTime(lastSavedAt)}`;
     case 'invalid':
       return 'Not saved: check the highlighted field';
     case 'gone':
       return 'This entry no longer exists';
     case 'error':
-      return `Not saved: ${errorMessage}. Retrying every few seconds.`;
+      return `Couldn't save (${errorMessage}), will retry`;
     default:
       return '';
   }
@@ -208,25 +218,37 @@ function TagInput({ tags, onChange, errors }) {
 
 // ---------- The editor ----------
 
-function EntryForm({ initialForm, initialEntry, editorKey, backTo }) {
+function EntryForm({ initialForm, initialEntry, editorKey, backTo, startDirty = false }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const refreshLists = useRefreshAfterEntryChange();
   const moods = useMoods();
+  const progress = useProgress();
+  const { settings } = useOutletContext();
+  const companion = companionOf(settings);
 
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
-  const [status, setStatus] = useState(initialEntry ? 'saved' : 'new');
+  // Words brought over from the companion count as an edit, so they're saved without retyping.
+  const [status, setStatus] = useState(initialEntry ? 'saved' : startDirty ? 'dirty' : 'new');
   const [errorMessage, setErrorMessage] = useState('');
   const [lastSavedAt, setLastSavedAt] = useState(initialEntry ? new Date(initialEntry.updatedAt) : null);
   const [currentMood, setCurrentMood] = useState(initialEntry?.mood ?? null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [keepsake, setKeepsake] = useState(false);
+  const closeKeepsake = useCallback(() => setKeepsake(false), []);
+  // Ticks so "Saved just now" turns into "Saved at 14:02" without another save.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 20_000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Refs so the autosave timer and exit handlers always see the latest values.
   const formRef = useRef(form);
   formRef.current = form;
   const entryIdRef = useRef(initialEntry?.id ?? null);
-  const version = useRef(0); // bumps on every edit
+  const version = useRef(startDirty ? 1 : 0); // bumps on every edit
   const savedVersion = useRef(0); // the edit count the server has
   const rejectedVersion = useRef(-1); // a version the server refused (400); don't resend it unchanged
   const saving = useRef(false);
@@ -274,6 +296,7 @@ function EntryForm({ initialForm, initialEntry, editorKey, backTo }) {
       entryIdRef.current = entry.id;
       queryClient.setQueryData(entryKeys.detail(entry.id), entry);
       if (wasNew) {
+        if (settings.celebrationsEnabled) setKeepsake(true);
         // Same editor instance (editorKey is carried along), so the text box keeps focus and caret.
         navigate(`/journal/${entry.id}`, { replace: true, state: { editorKey, from: backTo.path } });
       }
@@ -298,7 +321,7 @@ function EntryForm({ initialForm, initialEntry, editorKey, backTo }) {
     } finally {
       saving.current = false;
     }
-  }, [backTo.path, editorKey, navigate, queryClient, refreshLists, saveMutation]);
+  }, [backTo.path, editorKey, navigate, queryClient, refreshLists, saveMutation, settings.celebrationsEnabled]);
 
   const saveRef = useRef(save);
   saveRef.current = save;
@@ -310,7 +333,9 @@ function EntryForm({ initialForm, initialEntry, editorKey, backTo }) {
   }, []);
 
   // Leaving: flush unsaved changes. keepalive lets the request finish even if the tab is closing.
+  const mounted = useRef(false);
   useEffect(() => {
+    mounted.current = true;
     const flush = ({ leaving = false } = {}) => {
       const pending = version.current !== savedVersion.current && version.current !== rejectedVersion.current;
       const snapshot = formRef.current;
@@ -348,7 +373,12 @@ function EntryForm({ initialForm, initialEntry, editorKey, backTo }) {
     return () => {
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('beforeunload', warnIfUnsaved);
-      flush({ leaving: true }); // navigating elsewhere in the app
+      mounted.current = false;
+      // Navigating elsewhere in the app. Wait a tick: React's dev-mode double mount also runs this
+      // cleanup, and flushing then would save outside the normal path (no redirect to the new id).
+      setTimeout(() => {
+        if (!mounted.current) flush({ leaving: true });
+      }, 0);
     };
   }, [queryClient, refreshLists]);
 
@@ -393,7 +423,7 @@ function EntryForm({ initialForm, initialEntry, editorKey, backTo }) {
         </Link>
         <p className={`save-status save-status--${status}`} role="status" aria-live="polite">
           <span className="save-status__dot" aria-hidden="true" />
-          {statusText(status, lastSavedAt, errorMessage)}
+          {statusText(status, lastSavedAt, errorMessage, now)}
         </p>
         {canSaveNow ? (
           <button type="button" className="btn btn--secondary btn--small" onClick={() => saveRef.current()}>
@@ -403,7 +433,7 @@ function EntryForm({ initialForm, initialEntry, editorKey, backTo }) {
       </div>
 
       <header className="page__header">
-        <p className="page__eyebrow">{entryIdRef.current ? 'Journal entry' : 'New entry'}</p>
+        <p className="page__eyebrow">{entryIdRef.current ? 'A memory' : 'A new memory'}</p>
         <h1 className="page__title">{form.entryDate ? formatEntryDate(form.entryDate, { long: true }) : 'Pick a date'}</h1>
       </header>
 
@@ -413,6 +443,7 @@ function EntryForm({ initialForm, initialEntry, editorKey, backTo }) {
 
       <div className="editor">
         <div className="editor__writing">
+          <PromptCard promptKey={form.promptKey} onChange={(promptKey) => update({ promptKey })} />
           <Field label="Title (optional)" errors={errors.title}>
             {(props) => (
               <input
@@ -421,18 +452,18 @@ function EntryForm({ initialForm, initialEntry, editorKey, backTo }) {
                 value={form.title}
                 onChange={(event) => update({ title: event.target.value })}
                 maxLength={200}
-                placeholder="A few words for this day"
+                placeholder="Name this memory"
               />
             )}
           </Field>
-          <Field label="Entry" errors={errors.content} hint={`${words} ${words === 1 ? 'word' : 'words'}`}>
+          <Field label="What's on your mind today?" errors={errors.content} hint={`${words} ${words === 1 ? 'word' : 'words'}`}>
             {(props) => (
               <textarea
                 {...props}
                 className="input editor__text"
                 value={form.content}
                 onChange={(event) => update({ content: event.target.value })}
-                placeholder="What happened today, and how did it feel?"
+                placeholder={promptByKey(form.promptKey) ? 'Start anywhere. A line is enough.' : 'Anything at all. A line is enough.'}
                 rows={14}
                 // Opening "Write today's entry" should mean you can type straight away.
                 // eslint-disable-next-line jsx-a11y/no-autofocus
@@ -474,13 +505,7 @@ function EntryForm({ initialForm, initialEntry, editorKey, backTo }) {
             />
           ) : null}
 
-          <LevelPicker
-            label="Energy"
-            hint="1 is running on empty, 5 is fully charged."
-            value={form.energyLevel}
-            onChange={(energyLevel) => update({ energyLevel })}
-            allowNone
-          />
+          <EnergyBattery value={form.energyLevel} onChange={(energyLevel) => update({ energyLevel })} />
 
           <TagInput tags={form.tags} onChange={(tags) => update({ tags })} errors={errors.tags ?? errors['tags.0']} />
 
@@ -515,6 +540,15 @@ function EntryForm({ initialForm, initialEntry, editorKey, backTo }) {
           ) : null}
         </aside>
       </div>
+
+      {keepsake ? (
+        <KeepsakeNote
+          companion={companion}
+          chatter={settings.companionChatter}
+          count={progress.data?.totals.memories}
+          onClose={closeKeepsake}
+        />
+      ) : null}
     </section>
   );
 }
@@ -523,7 +557,7 @@ function EntryForm({ initialForm, initialEntry, editorKey, backTo }) {
 function backLink(from) {
   // Only in-app paths (state is set by our own links, but never trust it as a URL).
   if (typeof from === 'string' && from.startsWith('/calendar')) return { path: from, label: 'Back to calendar' };
-  return { path: '/journal', label: 'Back to journal' };
+  return { path: '/journal', label: 'Back to memories' };
 }
 
 /** Loads the entry (or prepares a blank one), then hands it to the form. */
@@ -545,8 +579,22 @@ export function EntryEditorPage() {
   if (isNew) {
     const requested = searchParams.get('date');
     const entryDate = /^\d{4}-\d{2}-\d{2}$/.test(requested ?? '') ? requested : todayIn(settings?.timezone);
-    const blank = { entryDate, title: '', content: '', moodId: null, moodIntensity: 3, energyLevel: null, tags: [] };
-    return <EntryForm key={editorKey} editorKey={editorKey} backTo={backTo} initialForm={blank} initialEntry={null} />;
+    // From the companion: ?prompt=<key>&mood=<id>, and their own words in router state (never the URL).
+    const promptKey = promptByKey(searchParams.get('prompt'))?.key ?? null;
+    const moodParam = searchParams.get('mood');
+    const moodId = UUID.test(moodParam ?? '') ? moodParam : null;
+    const draft = typeof location.state?.draft === 'string' ? location.state.draft.slice(0, 5000) : '';
+    const blank = { entryDate, title: '', content: draft, moodId, moodIntensity: 3, energyLevel: null, tags: [], promptKey };
+    return (
+      <EntryForm
+        key={editorKey}
+        editorKey={editorKey}
+        backTo={backTo}
+        initialForm={blank}
+        initialEntry={null}
+        startDirty={Boolean(draft.trim())}
+      />
+    );
   }
 
   if (entry.isPending) {

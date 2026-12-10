@@ -220,7 +220,8 @@ Errors are JSON: `{ error }`, plus `issues: [{ path, message }]` for validation 
 5. **Settings** (done): name, time zone, theme and letter recipient; change password (signs out other browsers); download all your data as JSON
 6. **Story-house foundation** (done): check-ins, gentle daily quests, achievements that grow the island, the `/home` story aggregate, companion and personal settings, letters that unlock in the app without an email, export format 2, and the CC0 pixel tiles
 7. **The island** (done): "My little world", a walkable pixel island (tap, click, arrow keys/WASD or an on-screen D-pad) where each building opens a page; a companion picked at the first visit who asks how you are in a scripted dialogue and records a check-in; a HUD with the year's progress, today's mood and optional quests; gentle celebrations that light up the island
-8. **The study** (next): the Memory collection as a scrapbook, and an editor that starts from the companion's prompt
+8. **The study** (done): the **Memory collection** as a scrapbook of tilted cards with mood-coloured tape, filtered by mood chips; an editor with a pinned question card ("Show another", "Write freely"), an emoji mood grid, an energy battery and a save pill; it opens from the companion with its question, mood or the person's own words, and the first save gets the companion's "I'll keep this safe."
+9. **The garden** (next): the Memory garden calendar, where written days grow flowers and check-in days show a seed
 
 
 ## Not built yet

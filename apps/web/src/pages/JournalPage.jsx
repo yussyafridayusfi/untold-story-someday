@@ -38,6 +38,7 @@ function Filters({ params, setParam, clear, hasFilters }) {
 
   return (
     <form className="filters" role="search" onSubmit={(event) => event.preventDefault()}>
+      <MoodChips moods={moods.data} selected={params.get('moodId')} onSelect={(moodId) => setParam('moodId', moodId)} />
       <div className="filters__field filters__field--search">
         <label htmlFor={`${id}-q`} className="filters__label">
           Search
@@ -48,30 +49,12 @@ function Filters({ params, setParam, clear, hasFilters }) {
           className="input"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Words in a title or entry"
+          placeholder="A word you remember writing"
           maxLength={200}
         />
       </div>
-      <div className="filters__field">
-        <label htmlFor={`${id}-mood`} className="filters__label">
-          Mood
-        </label>
-        <select
-          id={`${id}-mood`}
-          className="input"
-          value={params.get('moodId') ?? ''}
-          onChange={(event) => setParam('moodId', event.target.value)}
-        >
-          <option value="">Any mood</option>
-          {moods.data?.map((mood) => (
-            <option key={mood.id} value={mood.id}>
-              {mood.emoji} {mood.name}
-              {mood.isArchived ? ' (archived)' : ''}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="filters__field">
+
+      <div className="filters__field filters__field--tag">
         <label htmlFor={`${id}-tag`} className="filters__label">
           Tag
         </label>
@@ -124,27 +107,54 @@ function Filters({ params, setParam, clear, hasFilters }) {
   );
 }
 
+/** Moods as emoji chips: tap one to see only those memories, tap it again (or "All") to see every one. */
+function MoodChips({ moods, selected, onSelect }) {
+  if (!moods?.length) return null;
+  // Archived moods only show up when one is already the filter.
+  const shown = moods.filter((m) => !m.isArchived || m.id === selected);
+  return (
+    <div className="mood-chips" role="group" aria-label="Filter by mood">
+      <button type="button" className="mood-chips__chip" aria-pressed={!selected} onClick={() => onSelect('')}>
+        All
+      </button>
+      {shown.map((mood) => (
+        <button
+          key={mood.id}
+          type="button"
+          className="mood-chips__chip"
+          style={{ '--mood': mood.color }}
+          aria-pressed={selected === mood.id}
+          onClick={() => onSelect(selected === mood.id ? '' : mood.id)}
+        >
+          <span aria-hidden="true">{mood.emoji}</span> {mood.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function EntryCard({ entry }) {
   return (
-    <li>
+    <li className="entry-list__item">
       <Link to={`/journal/${entry.id}`} className="entry-card" style={entry.mood ? { '--mood': entry.mood.color } : undefined}>
+        <span className="entry-card__tape" aria-hidden="true" />
         <div className="entry-card__top">
           <time className="entry-card__date" dateTime={entry.entryDate}>
             {formatEntryDate(entry.entryDate)}
           </time>
           <MoodChip mood={entry.mood} size="sm" />
         </div>
-        <h3 className="entry-card__title">{entry.title || 'Untitled'}</h3>
+        <h3 className="entry-card__title">{entry.title || 'Untitled memory'}</h3>
         {entry.excerpt ? (
           <p className="entry-card__excerpt">
             {entry.excerpt}
             {entry.hasMore ? '…' : ''}
           </p>
         ) : (
-          <p className="entry-card__excerpt entry-card__excerpt--empty">Nothing written yet</p>
+          <p className="entry-card__excerpt entry-card__excerpt--empty">Just a feeling, no words</p>
         )}
         {entry.tags.length ? (
-          <ul className="tag-list" aria-label="Tags">
+          <ul className="tag-list tag-list--stickers" aria-label="Tags">
             {entry.tags.map((tag) => (
               <li key={tag} className="tag">
                 #{tag}
@@ -189,30 +199,33 @@ export function JournalPage() {
     <section className="page">
       <header className="page__header page__header--row">
         <div>
-          <h1 className="page__title">My Daily Journal</h1>
+          <h1 className="page__title">Memory collection</h1>
           {data ? (
             <p className="page__intro">
-              {data.total === 1 ? '1 entry' : `${data.total} entries`}
-              {hasFilters ? ' match these filters' : ''}
+              {hasFilters
+                ? `${data.total === 1 ? '1 memory' : `${data.total} memories`} found`
+                : data.total === 0
+                  ? 'Every memory you write is kept here.'
+                  : `${data.total === 1 ? '1 memory' : `${data.total} memories`} kept safe`}
             </p>
           ) : null}
         </div>
         <Link to="/journal/new" className="btn btn--primary">
-          Write today's entry
+          Write a memory
         </Link>
       </header>
 
       <Filters params={params} setParam={setParam} clear={clear} hasFilters={hasFilters} />
 
       {list.isPending ? (
-        <SectionLoading label="Loading entries" />
+        <SectionLoading label="Opening your collection" />
       ) : list.isError ? (
-        <SectionError error={list.error} onRetry={list.refetch} what="your entries" />
+        <SectionError error={list.error} onRetry={list.refetch} what="your memories" />
       ) : data.items.length === 0 ? (
         hasFilters ? (
           <div className="empty">
-            <p className="empty__label">No entries match these filters</p>
-            <p className="empty__text">Try a different word or date range.</p>
+            <p className="empty__label">No memories match these filters</p>
+            <p className="empty__text">Try another word, mood or date range.</p>
             <button type="button" className="btn btn--secondary btn--small empty__action" onClick={clear}>
               Clear filters
             </button>
@@ -221,21 +234,21 @@ export function JournalPage() {
           <div className="empty">
             <p className="empty__label">This page is empty</p>
             <button type="button" className="btn btn--secondary btn--small empty__action" onClick={() => goToPage(1)}>
-              Back to the newest entries
+              Back to the newest memories
             </button>
           </div>
         ) : (
           <div className="empty">
-            <p className="empty__label">Nothing written yet</p>
-            <p className="empty__text">Your first entry can be one line. It saves on its own while you type.</p>
+            <p className="empty__label">Your collection is waiting for its first memory</p>
+            <p className="empty__text">It can be one line. It saves on its own while you write.</p>
             <Link to="/journal/new" className="btn btn--primary btn--small empty__action">
-              Write today's entry
+              Write a memory
             </Link>
           </div>
         )
       ) : (
         <>
-          <ol className={`entry-list${list.isPlaceholderData ? ' entry-list--stale' : ''}`} aria-busy={list.isFetching}>
+          <ol className={`entry-list entry-list--scrapbook${list.isPlaceholderData ? ' entry-list--stale' : ''}`} aria-busy={list.isFetching}>
             {data.items.map((entry) => (
               <EntryCard key={entry.id} entry={entry} />
             ))}
