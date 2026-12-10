@@ -1,0 +1,314 @@
+/* Phase 3: Calendar Notes. Days are tinted by the strongest mood written that day; the dot motif
+   from the nav marks moods (filled) and letters due (hollow ring). */
+
+.page--calendar {
+  max-width: 1120px;
+}
+
+.calendar-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.calendar-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 28px;
+  align-items: start;
+}
+
+.calendar {
+  min-width: 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.calendar__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+
+.calendar__month {
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.calendar__nav {
+  display: flex;
+  gap: 6px;
+}
+
+.calendar__nav .btn {
+  min-width: 64px;
+}
+
+.calendar__grid {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 4px;
+  margin: 0 -4px;
+  width: calc(100% + 8px);
+  transition: opacity 120ms ease;
+}
+
+.calendar__grid--loading tbody {
+  opacity: 0.55;
+}
+
+.calendar__grid th {
+  padding: 4px 0 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.calendar__grid td {
+  padding: 0;
+}
+
+.day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 76px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.day:hover {
+  border-color: var(--border-strong);
+}
+
+.day--written {
+  background: color-mix(in srgb, var(--mood, var(--surface-2)) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--mood, var(--border-strong)) 35%, var(--border));
+}
+
+.day--future .day__number {
+  color: var(--text-muted);
+}
+
+.day__number {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.day--today .day__number {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+}
+
+.day--selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.day__marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 10px;
+}
+
+.day__more {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.mood-dot {
+  flex: none;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mood);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mood) 70%, var(--text));
+}
+
+.mood-dot--none {
+  background: var(--text-muted);
+  box-shadow: none;
+  width: 6px;
+  height: 6px;
+}
+
+.letter-ring {
+  flex: none;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+}
+
+.calendar__legend {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.calendar__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Day panel ---------- */
+
+.day-panel {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.day-panel__title {
+  font-size: 1.15rem;
+  font-weight: 650;
+  margin-top: -10px;
+}
+
+.day-panel__hint,
+.day-panel__empty {
+  color: var(--text-muted);
+}
+
+.day-panel__entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.day-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.day-entry:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.day-entry__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.day-entry__excerpt {
+  flex-basis: 100%;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.day-panel__letters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 1080px) {
+  .calendar-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .day-panel {
+    position: static;
+  }
+}
+
+/* Phones: square-ish cells; the number and marks stack and center. */
+@media (max-width: 600px) {
+  .calendar {
+    padding: 10px 8px;
+    margin: 0 -8px;
+  }
+
+  .calendar__grid {
+    border-spacing: 2px;
+    margin: 0 -2px;
+    width: calc(100% + 4px);
+  }
+
+  .calendar__grid th {
+    font-size: 0.72rem;
+  }
+
+  .day {
+    min-height: 48px;
+    padding: 6px 2px;
+    align-items: center;
+    text-align: center;
+    gap: 4px;
+  }
+
+  .day--today .day__number {
+    width: 22px;
+    height: 22px;
+    margin: -3px 0 0;
+  }
+
+  .day__marks {
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .mood-dot,
+  .letter-ring {
+    width: 7px;
+    height: 7px;
+  }
+
+  .letter-ring {
+    border-width: 1.5px;
+  }
+}

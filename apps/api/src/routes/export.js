@@ -1,0 +1,102 @@
+import { Router } from 'express';
+import { asc, eq, sql } from 'drizzle-orm';
+import { db } from '../db/index.js';
+import { entryTags, journalEntries, letters, moods, settings, tags, users } from '../db/schema.js';
+import { requireAuth } from '../middleware/require-auth.js';
+
+const router = Router();
+router.use(requireAuth);
+
+// Bump when the shape of the file changes, so an importer can tell versions apart.
+const EXPORT_FORMAT = 1;
+
+/**
+ * Everything the account owns, as one JSON file. Sealed letters are included in full: this is the
+ * owner's own copy of their data, and the seal is a feature of the app, not an access rule.
+ * No password hash, session version, or delivery bookkeeping (attempts, last error).
+ */
+router.get('/', async (req, res) => {
+  const userId = req.userId;
+
+  const data = await db.transaction(async (tx) => {
+    const [account] = await tx
+      .select({ email: users.email, displayName: users.displayName, createdAt: users.createdAt })
+      .from(users)
+      .where(eq(users.id, userId));
+
+    const [userSettings] = await tx
+      .select({ timezone: settings.timezone, defaultLetterEmail: settings.defaultLetterEmail, theme: settings.theme })
+      .from(settings)
+      .where(eq(settings.userId, userId));
+
+    const moodRows = await tx
+      .select({
+        id: moods.id,
+        name: moods.name,
+        emoji: moods.emoji,
+        color: moods.color,
+        isDefault: moods.isDefault,
+        isArchived: moods.isArchived,
+        sortOrder: moods.sortOrder,
+      })
+      .from(moods)
+      .where(eq(moods.userId, userId))
+      .orderBy(asc(moods.sortOrder), asc(moods.name));
+
+    const entryRows = await tx
+      .select({
+        id: journalEntries.id,
+        entryDate: journalEntries.entryDate,
+        title: journalEntries.title,
+        content: journalEntries.content,
+        moodId: journalEntries.moodId,
+        moodName: moods.name,
+        moodIntensity: journalEntries.moodIntensity,
+        energyLevel: journalEntries.energyLevel,
+        tags: sql`coalesce(array_agg(${tags.name} order by ${tags.name}) filter (where ${tags.name} is not null), '{}')`,
+        createdAt: journalEntries.createdAt,
+        updatedAt: journalEntries.updatedAt,
+      })
+      .from(journalEntries)
+      .leftJoin(moods, eq(moods.id, journalEntries.moodId))
+      .leftJoin(entryTags, eq(entryTags.entryId, journalEntries.id))
+      .leftJoin(tags, eq(tags.id, entryTags.tagId))
+      .where(eq(journalEntries.userId, userId))
+      .groupBy(journalEntries.id, moods.name)
+      .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt));
+
+    const letterRows = await tx
+      .select({
+        id: letters.id,
+        subject: letters.subject,
+        body: letters.body,
+        recipientEmail: letters.recipientEmail,
+        deliverAt: letters.deliverAt,
+        status: letters.status,
+        sentAt: letters.sentAt,
+        createdAt: letters.createdAt,
+      })
+      .from(letters)
+      .where(eq(letters.userId, userId))
+      .orderBy(asc(letters.createdAt));
+
+    return { account, settings: userSettings, moods: moodRows, entries: entryRows, letters: letterRows };
+  });
+
+  const exportedAt = new Date();
+  const day = exportedAt.toISOString().slice(0, 10);
+  res.set('Cache-Control', 'no-store');
+  res.attachment(`untold-story-export-${day}.json`);
+  res.json({
+    format: EXPORT_FORMAT,
+    app: 'untold story, someday',
+    exportedAt,
+    ...data,
+    entries: data.entries.map(({ moodId, moodName, ...entry }) => ({
+      ...entry,
+      mood: moodId ? { id: moodId, name: moodName } : null,
+    })),
+  });
+});
+
+export default router;

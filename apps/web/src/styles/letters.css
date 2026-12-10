@@ -1,0 +1,340 @@
+/* Phase 4: letters. A sealed letter is an envelope: a quiet card with a filled "seal" dot,
+   the same dot motif as the nav and the calendar's letter ring (hollow = due, filled = sealed). */
+
+.delivery-banner {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 24px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--info-soft);
+  color: var(--info-text);
+  max-width: 720px;
+}
+
+.delivery-banner__title {
+  font-weight: 650;
+}
+
+/* ---------- Presets ---------- */
+
+.presets {
+  margin-bottom: 32px;
+}
+
+.preset-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.preset {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-height: 76px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  align-content: start;
+}
+
+.preset:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 50%, var(--surface));
+}
+
+.preset__label {
+  font-weight: 650;
+}
+
+.preset__detail {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+/* ---------- List ---------- */
+
+.letter-group {
+  margin-bottom: 28px;
+}
+
+.letter-group__count {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.letter-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-width: 760px;
+}
+
+.letter-card {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.letter-card:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.letter-card__seal {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 6px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+}
+
+.letter-card--open .letter-card__seal,
+.letter-card--sealed .letter-card__seal {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.letter-card--due .letter-card__seal {
+  border-color: var(--accent);
+}
+
+.letter-card__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.letter-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.letter-card__subject {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.letter-card__meta {
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.letter-card__detail {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.letter-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.letter-status--open,
+.letter-status--sealed {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.letter-status--due {
+  background: var(--info-soft);
+  color: var(--info-text);
+}
+
+/* ---------- Editor ---------- */
+
+.page--letter {
+  max-width: 820px;
+}
+
+.letter-form {
+  display: grid;
+  gap: 18px;
+}
+
+.letter-form__meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.letter-form__body {
+  min-height: 380px;
+  line-height: 1.75;
+  resize: vertical;
+  field-sizing: content;
+}
+
+.letter-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.letter-form__spacer {
+  flex: 1;
+}
+
+.confirm {
+  display: grid;
+  gap: 4px;
+  max-width: 360px;
+  font-size: 0.95rem;
+}
+
+.confirm .panel__actions {
+  margin-top: 6px;
+}
+
+@media (max-width: 900px) {
+  .letter-form__meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Envelope (sealed) ---------- */
+
+.envelope {
+  position: relative;
+  max-width: 560px;
+  padding: 28px 28px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: center;
+}
+
+.envelope__seal {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 5px var(--accent-soft);
+}
+
+.envelope__label {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.envelope__date {
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.envelope__relative {
+  color: var(--text-muted);
+  margin-bottom: 18px;
+}
+
+.envelope__facts {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.envelope__facts div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.envelope__facts dt {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.envelope__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.envelope__note {
+  font-size: 0.95rem;
+}
+
+.envelope__actions {
+  justify-content: center;
+}
+
+.envelope .confirm {
+  margin: 0 auto;
+}
+
+/* ---------- Opened ---------- */
+
+.opened-letter {
+  max-width: 680px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.opened-letter__meta {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.opened-letter__subject {
+  margin: 4px 0 18px;
+  font-size: 1.3rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.opened-letter__body {
+  white-space: pre-wrap;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.opened-letter__note {
+  margin: 20px 0 4px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 600px) {
+  .envelope,
+  .opened-letter {
+    padding: 22px 18px;
+  }
+}

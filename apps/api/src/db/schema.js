@@ -24,6 +24,8 @@ const ownerId = () =>
 
 export const letterStatusEnum = pgEnum('letter_status', ['draft', 'scheduled', 'sending', 'sent', 'failed']);
 export const themeEnum = pgEnum('theme', ['system', 'light', 'dark']);
+export const accentEnum = pgEnum('accent', ['sage', 'lavender', 'peach', 'sky', 'rose']);
+export const companionKindEnum = pgEnum('companion_kind', ['cat', 'fox', 'spirit']);
 
 export const users = pgTable('users', {
   id: id(),
@@ -43,6 +45,15 @@ export const settings = pgTable('settings', {
   timezone: text('timezone').notNull().default('UTC'),
   defaultLetterEmail: text('default_letter_email'),
   theme: themeEnum('theme').notNull().default('system'),
+  accent: accentEnum('accent').notNull().default('sage'),
+  // Null until the person has met their companion: the web app shows the welcome story first.
+  companionKind: companionKindEnum('companion_kind'),
+  companionName: text('companion_name'),
+  questsEnabled: boolean('quests_enabled').notNull().default(true),
+  celebrationsEnabled: boolean('celebrations_enabled').notNull().default(true),
+  companionChatter: boolean('companion_chatter').notNull().default(true),
+  // Someone the person trusts, shown on the support sheet. Free text: a name and a number, usually.
+  supportContact: text('support_contact'),
 });
 
 export const moods = pgTable(
@@ -75,6 +86,8 @@ export const journalEntries = pgTable(
     moodId: uuid('mood_id').references(() => moods.id, { onDelete: 'set null' }),
     moodIntensity: smallint('mood_intensity').notNull().default(3),
     energyLevel: smallint('energy_level'),
+    // Set when the entry was started from a reflection prompt (the "reflect" quest).
+    promptKey: text('prompt_key'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
@@ -125,6 +138,8 @@ export const letters = pgTable(
     attempts: integer('attempts').notNull().default(0),
     lastError: text('last_error'),
     sentAt: timestamp('sent_at', { withTimezone: true }),
+    // First time the owner opened the letter in the app after it unlocked.
+    openedAt: timestamp('opened_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -134,6 +149,55 @@ export const letters = pgTable(
     index('letters_user_id_deliver_at_idx').on(t.userId, t.deliverAt),
     check('letters_attempts_non_negative', sql`${t.attempts} >= 0`),
   ],
+);
+
+// A quick "how are you" without writing an entry. checkin_date is the user's own calendar day.
+export const moodCheckins = pgTable(
+  'mood_checkins',
+  {
+    id: id(),
+    userId: ownerId(),
+    checkinDate: date('checkin_date', { mode: 'string' }).notNull(),
+    moodId: uuid('mood_id').references(() => moods.id, { onDelete: 'set null' }),
+    intensity: smallint('intensity').notNull().default(3),
+    energyLevel: smallint('energy_level'),
+    note: text('note'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('mood_checkins_user_id_checkin_date_idx').on(t.userId, t.checkinDate),
+    check('mood_checkins_intensity_range', sql`${t.intensity} BETWEEN 1 AND 5`),
+    check('mood_checkins_energy_level_range', sql`${t.energyLevel} IS NULL OR ${t.energyLevel} BETWEEN 1 AND 5`),
+  ],
+);
+
+export const QUEST_KEYS = ['check_mood', 'write_memory', 'reflect'];
+
+// One row per quest done on a day. Nothing is stored for quests left undone: they simply reset.
+export const questCompletions = pgTable(
+  'quest_completions',
+  {
+    userId: ownerId(),
+    questDate: date('quest_date', { mode: 'string' }).notNull(),
+    questKey: text('quest_key').notNull(),
+    completedAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.questDate, t.questKey] }),
+    check('quest_completions_key', sql`${t.questKey} IN ('check_mood', 'write_memory', 'reflect')`),
+  ],
+);
+
+// Earned once, never taken away. seen_at is set after the person has been shown the celebration.
+export const achievements = pgTable(
+  'achievements',
+  {
+    userId: ownerId(),
+    key: text('key').notNull(),
+    earnedAt: createdAt(),
+    seenAt: timestamp('seen_at', { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
 );
 
 // Relations (for drizzle's relational query API).

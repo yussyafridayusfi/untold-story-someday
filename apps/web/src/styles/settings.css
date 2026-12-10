@@ -1,0 +1,125 @@
+/* Phase 5: settings. One column of quiet sections divided by rules, not boxed cards: it is a
+   form page, and the content (fields) should carry it. The theme options reuse the dot motif. */
+
+.settings {
+  max-width: 640px;
+}
+
+.settings-section {
+  padding: 24px 0;
+  border-top: 1px solid var(--border);
+}
+
+.settings-section:first-of-type {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.settings-section__intro {
+  margin: -4px 0 16px;
+  color: var(--text-muted);
+  max-width: 60ch;
+}
+
+.settings-readonly {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-zone {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.settings-zone .btn {
+  max-width: 100%;
+  text-align: left;
+  min-height: 44px;
+}
+
+.settings-actions,
+.settings-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.settings-export .alert {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.settings-status {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.settings-status:empty {
+  display: none;
+}
+
+/* ---------- Theme picker ---------- */
+
+.theme-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.theme-option input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.theme-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-weight: 500;
+}
+
+.theme-option:hover {
+  border-color: var(--border-strong);
+}
+
+.theme-option:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.theme-option--selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 650;
+}
+
+/* A dot showing the page color each theme gives: warm paper, warm ink, or half of each. */
+.theme-option__swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  flex: none;
+}
+
+.theme-option__swatch--light {
+  background: #f7f6f3;
+}
+
+.theme-option__swatch--dark {
+  background: #171714;
+}
+
+.theme-option__swatch--system {
+  background: linear-gradient(90deg, #f7f6f3 50%, #171714 50%);
+}

@@ -29,34 +29,112 @@ untold-story-someday/
 └─ .env.example               one env file for compose, API and Vite
 ```
 
-## Setup
+## Running locally
 
-Requirements: Node 20.12+ (22 recommended), Docker (or any Postgres 14+).
+Requirements:
+
+- Node 20.12+ (22 recommended)
+- Postgres 14+, either installed on your machine (option A) or in Docker (option B)
+
+All commands run from the repo root. They work in PowerShell, Git Bash or any Unix shell unless noted.
+
+### 1. Install dependencies
 
 ```bash
-# 1. Install dependencies (all workspaces)
 npm install
-
-# 2. Create your env file and set a real JWT secret
-cp .env.example .env
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"   # paste into JWT_SECRET
-
-# 3. Start Postgres (host port 5433, so it won't clash with a local Postgres on 5432)
-docker compose up -d
-
-# 4. Create the tables
-npm run db:migrate
-
-# 5. Run the API (http://localhost:4000) and web app (http://localhost:5173)
-npm run dev          # both at once
-# or in two terminals:
-npm run dev:api
-npm run dev:web
 ```
 
-Open http://localhost:5173 and create an account.
+This installs both workspaces (`apps/api` and `apps/web`).
 
-No Docker? Point `DATABASE_URL` in `.env` at any Postgres database you own and skip step 3.
+### 2. Create the env file
+
+```bash
+cp .env.example .env
+```
+
+There is one `.env` at the repo root, shared by the API, Vite and docker compose. Generate a JWT secret and paste it into `JWT_SECRET`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+### 3. Set up the database
+
+#### Option A: Postgres installed locally
+
+Local development settings for this project:
+
+| Setting | Value |
+| --- | --- |
+| Host | `localhost` |
+| Port | `5432` |
+| User | `postgres` |
+| Password | `NewPassword123` |
+| Database | `untold` (create it below) |
+
+These credentials are for a local machine only. Never use them on a shared or deployed database.
+
+Create the database once (`psql` ships with Postgres; on Windows it's in `C:\Program Files\PostgreSQL\<version>\bin`):
+
+```bash
+psql -h localhost -p 5432 -U postgres -c "CREATE DATABASE untold;"
+```
+
+It prompts for the password. You can also create the database in pgAdmin or DBeaver instead.
+
+Then set these lines in `.env`:
+
+```dotenv
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=NewPassword123
+POSTGRES_DB=untold
+POSTGRES_PORT=5432
+DATABASE_URL=postgres://postgres:NewPassword123@localhost:5432/untold
+```
+
+The API and migrations only read `DATABASE_URL`. The `POSTGRES_*` lines are used by docker compose and the backup script, so keep them consistent.
+
+#### Option B: Postgres in Docker
+
+Keep the defaults from `.env.example` (user, password and database `untold`, host port `5433` so it doesn't clash with a local Postgres on 5432) and start the container:
+
+```bash
+npm run db:up        # docker compose up -d db
+```
+
+Stop it with `npm run db:down`. Data lives in the `pgdata` volume, so it survives restarts.
+
+### 4. Create the tables
+
+```bash
+npm run db:migrate
+```
+
+Run this again whenever you pull new migrations in `apps/api/drizzle/`.
+
+### 5. Start the app
+
+```bash
+npm run dev          # API and web app together
+```
+
+Or in two terminals:
+
+```bash
+npm run dev:api      # http://localhost:4000
+npm run dev:web      # http://localhost:5173
+```
+
+Open <http://localhost:5173> and create an account. Check the API with <http://localhost:4000/health>: it returns `{ "ok": true }` when the database is reachable.
+
+### Troubleshooting
+
+- **`Invalid environment configuration`** when the API starts: a required variable in `.env` is missing or invalid. The message names it (usually `JWT_SECRET`, which needs at least 32 characters).
+- **`password authentication failed for user "postgres"`**: the password in `DATABASE_URL` doesn't match your local Postgres. If the password contains `@`, `:`, `/` or `#`, URL-encode it in `DATABASE_URL`.
+- **`database "untold" does not exist`**: run the `CREATE DATABASE` command from step 3.
+- **`ECONNREFUSED ...:5432`**: Postgres isn't running. On Windows, start the `postgresql-x64-<version>` service from Services.
+- **Requests fail with CORS errors in the browser**: `WEB_ORIGIN` must match the URL the web app runs on (default `http://localhost:5173`), and `VITE_API_URL` must point at the API. Restart `npm run dev` after editing `.env`.
+- **`npm run backup`** needs bash (Git Bash on Windows) and, for a local database, `pg_dump` on your `PATH`.
 
 ### Database scripts
 
