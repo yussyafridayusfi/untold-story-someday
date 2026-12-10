@@ -5,6 +5,7 @@ import { Field, FormAlert, PasswordInput } from '../components/Form.jsx';
 import { PasswordChecklist } from '../components/PasswordChecklist.jsx';
 import { passwordProblems } from '../features/auth/passwordRules.js';
 import { useRegister } from '../features/auth/useAuth.js';
+import { USERNAME_HINT, usernameProblem } from '../features/auth/usernameRules.js';
 import { fieldErrors } from '../lib/api.js';
 
 function browserTimeZone() {
@@ -18,7 +19,7 @@ function browserTimeZone() {
 export function RegisterPage() {
   const location = useLocation();
   const register = useRegister();
-  const [form, setForm] = useState({ displayName: '', email: '', password: '', confirm: '' });
+  const [form, setForm] = useState({ displayName: '', username: '', email: '', password: '', confirm: '' });
   const [localErrors, setLocalErrors] = useState({});
 
   const serverErrors = fieldErrors(register.error);
@@ -29,6 +30,8 @@ export function RegisterPage() {
     e.preventDefault();
     const next = {};
     if (!form.displayName.trim()) next.displayName = ['Tell us what to call you'];
+    const nameProblem = usernameProblem(form.username);
+    if (nameProblem) next.username = [nameProblem];
     if (!form.email.trim()) next.email = ['Email is required'];
     const problems = passwordProblems(form.password);
     if (problems.length) next.password = [`Password still needs: ${problems.map((p) => p.label.toLowerCase()).join(', ')}`];
@@ -38,6 +41,7 @@ export function RegisterPage() {
 
     register.mutate({
       displayName: form.displayName,
+      username: form.username,
       email: form.email,
       password: form.password,
       timezone: browserTimeZone(),
@@ -72,7 +76,21 @@ export function RegisterPage() {
             />
           )}
         </Field>
-        <Field label="Email" errors={errors.email}>
+        <Field label="Username" errors={errors.username} hint={USERNAME_HINT}>
+          {(a11y) => (
+            <input
+              {...a11y}
+              className="input"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={20}
+              value={form.username}
+              onChange={set('username')}
+            />
+          )}
+        </Field>
+        <Field label="Email" errors={errors.email} hint="We'll send a link to confirm it's yours.">
           {(a11y) => (
             <input {...a11y} className="input" type="email" autoComplete="email" value={form.email} onChange={set('email')} />
           )}

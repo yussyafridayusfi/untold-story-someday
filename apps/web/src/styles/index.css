@@ -381,6 +381,35 @@ button:disabled {
   color: var(--info-text);
 }
 
+/* ---------- Email confirmation reminder ---------- */
+
+.verify-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--info-soft);
+  color: var(--info-text);
+}
+
+.verify-banner__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.verify-banner__error {
+  font-weight: 600;
+}
+
+.verify-banner__actions {
+  display: flex;
+  gap: 8px;
+}
+
 /* ---------- Auth pages ---------- */
 
 .auth {

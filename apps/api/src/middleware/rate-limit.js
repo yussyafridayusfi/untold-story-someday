@@ -22,6 +22,9 @@ export const loginLimiter = rateLimit({
 
 export const registerLimiter = rateLimit({ ...base, windowMs: ONE_HOUR, limit: 10 });
 
+// Each resend is a real email, so keep it to a handful.
+export const verifyResendLimiter = rateLimit({ ...base, windowMs: FIFTEEN_MINUTES, limit: 5 });
+
 // Wrong current passwords only, same idea as loginLimiter: it stops guessing from a stolen session.
 export const passwordChangeLimiter = rateLimit({
   ...base,

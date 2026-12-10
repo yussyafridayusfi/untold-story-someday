@@ -13,4 +13,6 @@ export class HttpError extends Error {
 export const notFound = (what = 'Resource') => new HttpError(404, `${what} not found`);
 export const unauthorized = (message = 'Please sign in') => new HttpError(401, message);
 export const conflict = (message) => new HttpError(409, message);
+export const usernameTaken = () =>
+  new HttpError(409, 'That username is taken', undefined, [{ path: 'username', message: 'That username is taken' }]);
 export const badRequest = (message, details) => new HttpError(400, message, details);

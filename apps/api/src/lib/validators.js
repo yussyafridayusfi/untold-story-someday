@@ -33,6 +33,17 @@ export const newPasswordSchema = z.string({ error: 'Password is required' }).sup
   }
 });
 
+// Kept in step with apps/web/src/features/auth/usernameRules.js.
+export const usernameSchema = z
+  .string({ error: 'Username is required' })
+  .trim()
+  .toLowerCase()
+  .min(3, 'Username must be at least 3 characters')
+  .max(20, 'Username must be at most 20 characters')
+  .regex(/^[a-z0-9._]+$/, 'Use only letters, numbers, dots and underscores')
+  .regex(/^[a-z0-9]/, 'Start with a letter or number')
+  .refine((u) => !u.includes('@'), 'A username can’t contain @');
+
 export const displayNameSchema = z
   .string({ error: 'Display name is required' })
   .trim()

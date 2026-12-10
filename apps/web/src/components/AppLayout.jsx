@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useOutletContext } from 'react-router';
 import { useLogout } from '../features/auth/useAuth.js';
+import { VerifyEmailBanner } from './VerifyEmailBanner.jsx';
 import { useIdleSignOut } from '../features/auth/useIdleSignOut.js';
 
 // Named after the places on the island.
@@ -103,7 +104,7 @@ export function AppLayout() {
         <div className="sidebar__footer">
           <p className="sidebar__user">
             <span className="sidebar__name">{me.user.displayName}</span>
-            <span className="sidebar__email">{me.user.email}</span>
+            <span className="sidebar__email">@{me.user.username}</span>
           </p>
           <button
             type="button"
@@ -118,6 +119,7 @@ export function AppLayout() {
 
       <main id="main" className={location.pathname === '/' ? 'main main--island' : 'main'} tabIndex={-1}>
         <IdleWarning secondsLeft={secondsLeft} onStay={staySignedIn} />
+        <VerifyEmailBanner user={me.user} />
         <Outlet context={me} />
       </main>
     </div>

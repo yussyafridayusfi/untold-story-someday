@@ -12,6 +12,7 @@ import { MoodsPage } from './pages/MoodsPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 import { SettingsPage } from './pages/SettingsPage.jsx';
+import { VerifyEmailPage } from './pages/VerifyEmailPage.jsx';
 import { WelcomePage } from './pages/WelcomePage.jsx';
 
 export const router = createBrowserRouter([
@@ -44,5 +45,7 @@ export const router = createBrowserRouter([
       },
     ],
   },
+  // The emailed link: works whether or not this browser is signed in.
+  { path: '/verify-email', element: <VerifyEmailPage /> },
   { path: '*', element: <NotFoundPage /> },
 ]);

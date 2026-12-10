@@ -149,22 +149,27 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 ## Accounts and sessions
 
 - **Sign up** creates the user, their settings row and 12 default moods in one transaction. The browser's time zone becomes the default for the calendar.
+- **Usernames** are 3 to 20 lowercase letters, numbers, dots or underscores, unique, and can be changed in Settings. People sign in with their username **or** their email in one box (anything with an @ is treated as an email). After a sign-out, the sign-in page fills in the last username used on that browser (only the username is kept; never the password). Accounts made before usernames existed got one from their email (`new@mail.com` → `new`, with `_2` and so on when two clash).
+- **Email confirmation:** sign-up emails a link (`/verify-email?token=…`, valid 48 hours, works once). The account can be used straight away; until the link is opened, the app shows a reminder with **Send it again**. Only a SHA-256 hash of the token is stored. Accounts made before this existed count as confirmed.
+- **Sending email:** set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE` and `MAIL_FROM` for any SMTP provider, and `APP_URL` for where links point. With `SMTP_HOST` empty (the default), nothing is sent: in development the API prints each email, link included, in its terminal. Production refuses to start without `SMTP_HOST`.
 - **Passwords** need at least 10 characters with a lowercase letter, an uppercase letter, a number and a symbol (max 72 bytes, bcrypt's limit). They're hashed with bcrypt (cost 12). The sign-up form shows the rules as a live checklist, and the API enforces the same rules.
 - **Sessions** are a JWT in an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production) and expire after **5 minutes of inactivity** (`SESSION_MINUTES`). Every API call slides the expiry forward. The web app warns you in the last minute ("Stay signed in"), then signs you out and says why. Whatever the activity, a session ends **12 hours after sign-in** (`SESSION_MAX_HOURS`), so a stolen cookie can't be kept alive forever.
 - **Changing your password** (Settings) needs the current one, keeps you signed in on that browser, and signs out every other browser: the token carries the account's `session_version`, which the change bumps, and every authenticated request checks it.
-- `/auth` routes are rate-limited: 10 failed sign-ins per 15 minutes, 10 failed password changes per 15 minutes, 10 sign-ups per hour, 300 requests per 15 minutes overall (per IP). Behind a reverse proxy, set `TRUST_PROXY` so limits see real client IPs.
+- `/auth` routes are rate-limited: 10 failed sign-ins per 15 minutes, 10 failed password changes per 15 minutes, 10 sign-ups per hour, 5 confirmation-email resends per 15 minutes, 300 requests per 15 minutes overall (per IP). Behind a reverse proxy, set `TRUST_PROXY` so limits see real client IPs.
 
 ## API
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| POST | `/auth/register` | `{ email, password, displayName, timezone? }` → 201 `{ user, settings, session }` + cookie |
-| POST | `/auth/login` | `{ email, password }` → `{ user, settings, session }` + cookie |
+| POST | `/auth/register` | `{ email, username, password, displayName, timezone? }` → 201 `{ user, settings, session }` + cookie, and emails a confirmation link. A taken username is a 409 on `username` |
+| POST | `/auth/login` | `{ login, password }` (username or email) → `{ user, settings, session }` + cookie |
+| POST | `/auth/verify-email` | `{ token }` from the emailed link → `{ verified: true }`; 400 when unknown, used or expired. No sign-in needed |
+| POST | `/auth/verify-email/resend` | 204 and a new link (the old one stops working); 409 when already confirmed |
 | POST | `/auth/logout` | 204, clears the cookie |
 | GET | `/auth/me` | current user, or 401 |
 | POST | `/auth/password` | `{ currentPassword, newPassword }` → 204 + a new cookie; other sessions end. A wrong current password is a 400 on `currentPassword` |
 | GET | `/settings` | `{ user, settings }` |
-| PATCH | `/settings` | any of `{ displayName, timezone, defaultLetterEmail, theme, accent, companionKind, companionName, questsEnabled, celebrationsEnabled, companionChatter, supportContact }`; an empty `defaultLetterEmail` clears it → `{ user, settings }` |
+| PATCH | `/settings` | any of `{ displayName, username, timezone, defaultLetterEmail, theme, accent, companionKind, companionName, questsEnabled, celebrationsEnabled, companionChatter, supportContact }`; an empty `defaultLetterEmail` clears it; a taken `username` is a 409 → `{ user, settings }` |
 | GET | `/export` | everything you own as one JSON download (`format: 2`): account, settings, moods, entries with mood and tags, letters in full, check-ins, quests and achievements. No password hash |
 | GET | `/checkins` | `?from&to` → `{ items }`, newest first |
 | POST | `/checkins` | `{ moodId?, intensity?, energyLevel?, note? }` → 201 `{ checkin, earned }`; a mood, your own words (note, up to 280 characters), or both; dated on your own today; completes the `check_mood` quest. Words alone don't change today's mood on the island |

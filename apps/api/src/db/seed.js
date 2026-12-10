@@ -34,7 +34,9 @@ export const publicSettingsColumns = {
 export const publicUserColumns = {
   id: users.id,
   email: users.email,
+  username: users.username,
   displayName: users.displayName,
+  emailVerifiedAt: users.emailVerifiedAt,
   createdAt: users.createdAt,
 };
 
@@ -42,11 +44,11 @@ export const publicUserColumns = {
  * Create a user plus their settings row and default moods in a single transaction,
  * so an account never exists half-initialised.
  */
-export async function createUserWithDefaults(db, { email, passwordHash, displayName, timezone = 'UTC' }) {
+export async function createUserWithDefaults(db, { email, username, passwordHash, displayName, timezone = 'UTC' }) {
   return db.transaction(async (tx) => {
     const [user] = await tx
       .insert(users)
-      .values({ email, passwordHash, displayName })
+      .values({ email, username, passwordHash, displayName })
       .returning(publicUserColumns);
 
     await tx.insert(settings).values({

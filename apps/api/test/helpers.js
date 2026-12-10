@@ -31,6 +31,8 @@ export function useTestServer() {
 }
 
 export const newEmail = () => `${randomUUID()}${TEST_DOMAIN}`;
+// Usernames have no test domain to clean up by; they go with their account.
+export const newUsername = () => `t${randomUUID().replaceAll('-', '').slice(0, 15)}`;
 
 export const sessionCookie = (setCookie) => setCookie?.split(';')[0];
 
@@ -47,13 +49,13 @@ export async function call(path, { method = 'GET', body, cookie } = {}) {
   return { res, status: res.status, json: text ? JSON.parse(text) : null, setCookie: res.headers.get('set-cookie') };
 }
 
-export async function register(email = newEmail()) {
+export async function register(email = newEmail(), username = newUsername()) {
   const r = await call('/auth/register', {
     method: 'POST',
-    body: { email, password: PASSWORD, displayName: 'Test Writer', timezone: 'Asia/Jakarta' },
+    body: { email, username, password: PASSWORD, displayName: 'Test Writer', timezone: 'Asia/Jakarta' },
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));
-  return { ...r, email, cookie: sessionCookie(r.setCookie) };
+  return { ...r, email, username, cookie: sessionCookie(r.setCookie) };
 }
 
 /** A signed-in client: `as.get('/moods')`, `as.post('/entries', body)`, ... */

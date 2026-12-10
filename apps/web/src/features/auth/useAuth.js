@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
-import { rememberEmail } from './rememberedEmail.js';
+import { rememberLogin } from './rememberedLogin.js';
 import { markSessionEnded } from './session.js';
 
 export const ME_KEY = ['me'];
@@ -38,7 +38,7 @@ function useAuthMutation(path) {
     mutationFn: (body) => api(path, { method: 'POST', body }),
     onSuccess: (data) => {
       markSessionEnded(null);
-      rememberEmail(data.user?.email);
+      rememberLogin(data.user?.username);
       setAccount(queryClient, data);
     },
   });
@@ -57,4 +57,17 @@ export function useLogout() {
       setAccount(queryClient, null);
     },
   });
+}
+
+/** Open the emailed link. Works signed in or not; when signed in, `me` picks up the confirmation. */
+export function useVerifyEmail() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (token) => api('/auth/verify-email', { method: 'POST', body: { token } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ME_KEY }),
+  });
+}
+
+export function useResendVerification() {
+  return useMutation({ mutationFn: () => api('/auth/verify-email/resend', { method: 'POST' }) });
 }

@@ -8,7 +8,7 @@ import { env } from '../src/config.js';
 import { db } from '../src/db/index.js';
 import { moods } from '../src/db/schema.js';
 import { errorHandler } from '../src/middleware/error-handler.js';
-import { PASSWORD, call, newEmail, register, sessionCookie, useTestServer } from './helpers.js';
+import { PASSWORD, call, newEmail, newUsername, register, sessionCookie, useTestServer } from './helpers.js';
 
 useTestServer();
 
@@ -16,7 +16,7 @@ describe('register', () => {
   test('rejects a weak password with one issue per broken rule', async () => {
     const r = await call('/auth/register', {
       method: 'POST',
-      body: { email: newEmail(), password: 'short', displayName: 'X' },
+      body: { email: newEmail(), username: newUsername(), password: 'short', displayName: 'X' },
     });
     assert.equal(r.res.status, 400);
     const passwordIssues = r.json.issues.filter((i) => i.path === 'password');
@@ -40,7 +40,7 @@ describe('register', () => {
     const { email } = await register();
     const r = await call('/auth/register', {
       method: 'POST',
-      body: { email: email.toUpperCase(), password: PASSWORD, displayName: 'Again' },
+      body: { email: email.toUpperCase(), username: newUsername(), password: PASSWORD, displayName: 'Again' },
     });
     assert.equal(r.res.status, 409);
   });
@@ -85,12 +85,12 @@ describe('session', () => {
 describe('login', () => {
   test('signs in with the right password and gives the same error for a wrong password or unknown email', async () => {
     const { email } = await register();
-    const ok = await call('/auth/login', { method: 'POST', body: { email, password: PASSWORD } });
+    const ok = await call('/auth/login', { method: 'POST', body: { login: email, password: PASSWORD } });
     assert.equal(ok.res.status, 200);
     assert.ok(sessionCookie(ok.setCookie));
 
-    const wrong = await call('/auth/login', { method: 'POST', body: { email, password: 'Wrong-Password-1' } });
-    const unknown = await call('/auth/login', { method: 'POST', body: { email: newEmail(), password: PASSWORD } });
+    const wrong = await call('/auth/login', { method: 'POST', body: { login: email, password: 'Wrong-Password-1' } });
+    const unknown = await call('/auth/login', { method: 'POST', body: { login: newEmail(), password: PASSWORD } });
     assert.equal(wrong.res.status, 401);
     assert.equal(unknown.res.status, 401);
     assert.equal(wrong.json.error, unknown.json.error);
@@ -100,7 +100,7 @@ describe('login', () => {
   test('failed sign-ins are rate limited with Retry-After', async () => {
     let last;
     for (let i = 0; i < 12; i += 1) {
-      last = await call('/auth/login', { method: 'POST', body: { email: newEmail(), password: 'Nope-Nope-1' } });
+      last = await call('/auth/login', { method: 'POST', body: { login: newEmail(), password: 'Nope-Nope-1' } });
       if (last.res.status === 429) break;
     }
     assert.equal(last.res.status, 429);

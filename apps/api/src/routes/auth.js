@@ -5,11 +5,18 @@ import { env } from '../config.js';
 import { db, isUniqueViolation } from '../db/index.js';
 import { settings, users } from '../db/schema.js';
 import { createUserWithDefaults, publicSettingsColumns, publicUserColumns } from '../db/seed.js';
-import { HttpError, conflict, unauthorized } from '../lib/http-error.js';
+import { HttpError, conflict, unauthorized, usernameTaken } from '../lib/http-error.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
+import { sendVerificationEmail, verifyEmailToken } from '../lib/verification.js';
 import { clearSessionCookie, setSessionCookie } from '../lib/session.js';
-import { displayNameSchema, emailSchema, newPasswordSchema, timezoneSchema } from '../lib/validators.js';
-import { authRouteLimiter, loginLimiter, passwordChangeLimiter, registerLimiter } from '../middleware/rate-limit.js';
+import { displayNameSchema, emailSchema, newPasswordSchema, timezoneSchema, usernameSchema } from '../lib/validators.js';
+import {
+  authRouteLimiter,
+  loginLimiter,
+  passwordChangeLimiter,
+  registerLimiter,
+  verifyResendLimiter,
+} from '../middleware/rate-limit.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validate } from '../middleware/validate.js';
 
@@ -18,14 +25,21 @@ router.use(authRouteLimiter);
 
 const registerBody = z.object({
   email: emailSchema,
+  username: usernameSchema,
   password: newPasswordSchema,
   displayName: displayNameSchema,
   // The browser's zone (Intl) so the calendar is right from day one; settings can change it later.
   timezone: timezoneSchema.optional(),
 });
 
+// One box for either: anything with an @ is looked up as an email, anything else as a username.
 const loginBody = z.object({
-  email: emailSchema,
+  login: z
+    .string({ error: 'Enter your username or email' })
+    .trim()
+    .toLowerCase()
+    .min(1, 'Enter your username or email')
+    .max(254, 'That is too long'),
   password: z.string({ error: 'Password is required' }).min(1, 'Password is required').max(1024),
 });
 
@@ -41,34 +55,37 @@ async function authPayload(user) {
 }
 
 router.post('/register', registerLimiter, validate({ body: registerBody }), async (req, res) => {
-  const { email, password, displayName, timezone } = req.valid.body;
+  const { email, username, password, displayName, timezone } = req.valid.body;
   const passwordHash = await hashPassword(password);
 
   let user;
   try {
-    user = await createUserWithDefaults(db, { email, passwordHash, displayName, timezone });
+    user = await createUserWithDefaults(db, { email, username, passwordHash, displayName, timezone });
   } catch (err) {
     if (isUniqueViolation(err, 'users_email_unique')) {
       throw conflict('An account with this email already exists');
     }
+    if (isUniqueViolation(err, 'users_username_unique')) throw usernameTaken();
     throw err;
   }
 
+  // The account works straight away; the app reminds them until the link is opened.
+  await sendVerificationEmail(db, user);
   setSessionCookie(res, user.id, 0);
   res.status(201).json(await authPayload(user));
 });
 
 router.post('/login', loginLimiter, validate({ body: loginBody }), async (req, res) => {
-  const { email, password } = req.valid.body;
+  const { login, password } = req.valid.body;
 
   const [row] = await db
     .select({ ...publicUserColumns, passwordHash: users.passwordHash, sessionVersion: users.sessionVersion })
     .from(users)
-    .where(eq(users.email, email))
+    .where(login.includes('@') ? eq(users.email, login) : eq(users.username, login))
     .limit(1);
 
   const ok = await verifyPassword(password, row?.passwordHash);
-  if (!row || !ok) throw unauthorized('Email or password is incorrect');
+  if (!row || !ok) throw unauthorized('Username, email or password is incorrect');
 
   const { passwordHash: _omit, sessionVersion, ...user } = row;
   setSessionCookie(res, user.id, sessionVersion);
@@ -123,6 +140,25 @@ router.post(
     res.status(204).end();
   },
 );
+
+// Opened from the emailed link. No sign-in needed: the link may be opened on another device.
+router.post(
+  '/verify-email',
+  validate({ body: z.object({ token: z.string().trim().min(16).max(200) }) }),
+  async (req, res) => {
+    const verified = await verifyEmailToken(db, req.valid.body.token);
+    if (!verified) throw new HttpError(400, 'This link has expired or was already used. Send a new one from the app.');
+    res.json({ verified: true });
+  },
+);
+
+router.post('/verify-email/resend', verifyResendLimiter, requireAuth, async (req, res) => {
+  const [user] = await db.select(publicUserColumns).from(users).where(eq(users.id, req.userId)).limit(1);
+  if (!user) throw unauthorized();
+  if (user.emailVerifiedAt) throw conflict('Your email is already confirmed');
+  await sendVerificationEmail(db, user);
+  res.status(204).end();
+});
 
 router.get('/me', requireAuth, async (req, res) => {
   const [user] = await db.select(publicUserColumns).from(users).where(eq(users.id, req.userId)).limit(1);

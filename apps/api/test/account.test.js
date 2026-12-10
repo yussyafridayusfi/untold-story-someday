@@ -99,7 +99,7 @@ describe('change password', () => {
 
   test('changing it keeps this browser signed in and signs out every other one', async () => {
     // A second browser for Bob.
-    const login = await call('/auth/login', { method: 'POST', body: { email: bob.email, password: PASSWORD } });
+    const login = await call('/auth/login', { method: 'POST', body: { login: bob.email, password: PASSWORD } });
     const otherBrowser = sessionCookie(login.setCookie);
     assert.equal((await call('/auth/me', { cookie: otherBrowser })).status, 200);
 
@@ -113,9 +113,9 @@ describe('change password', () => {
     assert.equal((await call('/entries', { cookie: otherBrowser })).status, 401);
     assert.equal((await call('/auth/me', { cookie: bob.cookie })).status, 401, 'the old cookie of this browser too');
 
-    const oldLogin = await call('/auth/login', { method: 'POST', body: { email: bob.email, password: PASSWORD } });
+    const oldLogin = await call('/auth/login', { method: 'POST', body: { login: bob.email, password: PASSWORD } });
     assert.equal(oldLogin.status, 401);
-    const newLogin = await call('/auth/login', { method: 'POST', body: { email: bob.email, password: NEW_PASSWORD } });
+    const newLogin = await call('/auth/login', { method: 'POST', body: { login: bob.email, password: NEW_PASSWORD } });
     assert.equal(newLogin.status, 200);
   });
 

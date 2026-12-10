@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router';
 import { Field, FormAlert, PasswordInput } from '../components/Form.jsx';
 import { PasswordChecklist } from '../components/PasswordChecklist.jsx';
 import { passwordProblems } from '../features/auth/passwordRules.js';
+import { USERNAME_HINT, usernameProblem } from '../features/auth/usernameRules.js';
 import { useChangePassword, useExportData, useSetTheme, useUpdateSettings } from '../features/settings/useSettings.js';
 import { fieldErrors } from '../lib/api.js';
 import { todayIn } from '../lib/dates.js';
@@ -54,6 +55,7 @@ function SettingsSection({ title, intro, children }) {
 function ProfileForm({ user, settings }) {
   const saved = {
     displayName: user.displayName,
+    username: user.username,
     timezone: settings.timezone,
     defaultLetterEmail: settings.defaultLetterEmail ?? '',
   };
@@ -75,12 +77,15 @@ function ProfileForm({ user, settings }) {
     event.preventDefault();
     const next = {};
     if (!form.displayName.trim()) next.displayName = ['Tell us what to call you'];
+    const nameProblem = usernameProblem(form.username);
+    if (nameProblem) next.username = [nameProblem];
     setLocalErrors(next);
     if (Object.keys(next).length || !dirty) return;
     update.mutate(changes, {
       onSuccess: ({ user: savedUser, settings: savedSettings }) =>
         setForm({
           displayName: savedUser.displayName,
+          username: savedUser.username,
           timezone: savedSettings.timezone,
           defaultLetterEmail: savedSettings.defaultLetterEmail ?? '',
         }),
@@ -106,10 +111,29 @@ function ProfileForm({ user, settings }) {
         )}
       </Field>
 
+      <Field label="Username" errors={errors.username} hint={USERNAME_HINT}>
+        {(a11y) => (
+          <input
+            {...a11y}
+            className="input"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={20}
+            value={form.username}
+            onChange={set('username')}
+          />
+        )}
+      </Field>
+
       <div className="field">
         <span className="field__label">Email</span>
         <p className="settings-readonly">{user.email}</p>
-        <p className="field__hint">This is how you sign in. It can't be changed yet.</p>
+        <p className="field__hint">
+          {user.emailVerifiedAt
+            ? "Confirmed. You can also sign in with it. It can't be changed yet."
+            : 'Not confirmed yet: open the link we emailed you. You can also sign in with it.'}
+        </p>
       </div>
 
       <Field

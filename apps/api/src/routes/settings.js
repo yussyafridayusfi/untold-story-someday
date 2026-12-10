@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db } from '../db/index.js';
+import { db, isUniqueViolation } from '../db/index.js';
 import { settings, users } from '../db/schema.js';
 import { publicSettingsColumns, publicUserColumns } from '../db/seed.js';
-import { displayNameSchema, emailSchema, timezoneSchema } from '../lib/validators.js';
+import { displayNameSchema, emailSchema, timezoneSchema, usernameSchema } from '../lib/validators.js';
+import { usernameTaken } from '../lib/http-error.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validate } from '../middleware/validate.js';
 
@@ -14,6 +15,7 @@ router.use(requireAuth);
 const updateBody = z
   .object({
     displayName: displayNameSchema,
+    username: usernameSchema,
     timezone: timezoneSchema,
     // An empty field clears it: new letters then start without a recipient.
     defaultLetterEmail: z.union([z.literal('').transform(() => null), z.null(), emailSchema]),
@@ -47,11 +49,17 @@ router.get('/', async (req, res) => {
 });
 
 router.patch('/', validate({ body: updateBody }), async (req, res) => {
-  const { displayName, ...settingsChanges } = req.valid.body;
+  const { displayName, username, ...settingsChanges } = req.valid.body;
 
   const account = await db.transaction(async (tx) => {
-    if (displayName !== undefined) {
-      await tx.update(users).set({ displayName }).where(eq(users.id, req.userId));
+    const userChanges = Object.fromEntries(Object.entries({ displayName, username }).filter(([, v]) => v !== undefined));
+    if (Object.keys(userChanges).length) {
+      try {
+        await tx.update(users).set(userChanges).where(eq(users.id, req.userId));
+      } catch (err) {
+        if (isUniqueViolation(err, 'users_username_unique')) throw usernameTaken();
+        throw err;
+      }
     }
     if (Object.keys(settingsChanges).length) {
       await tx.update(settings).set(settingsChanges).where(eq(settings.userId, req.userId));

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { AuthCard } from '../components/AuthCard.jsx';
 import { Field, FormAlert, PasswordInput } from '../components/Form.jsx';
-import { forgetEmail, rememberedEmail } from '../features/auth/rememberedEmail.js';
+import { forgetLogin, rememberedLogin } from '../features/auth/rememberedLogin.js';
 import { useLogin } from '../features/auth/useAuth.js';
 import { fieldErrors } from '../lib/api.js';
 
@@ -13,18 +13,18 @@ const END_MESSAGES = {
 
 export function LoginPage() {
   const location = useLocation();
-  const login = useLogin();
-  // After a sign-out the email is filled in, so only the password needs typing.
-  const [remembered, setRemembered] = useState(rememberedEmail);
-  const [email, setEmail] = useState(remembered);
+  const signIn = useLogin();
+  // After a sign-out the username is filled in, so only the password needs typing.
+  const [remembered, setRemembered] = useState(rememberedLogin);
+  const [login, setLogin] = useState(remembered);
   const [password, setPassword] = useState('');
 
-  const errors = fieldErrors(login.error);
-  const notice = !login.isError ? END_MESSAGES[location.state?.reason] : null;
+  const errors = fieldErrors(signIn.error);
+  const notice = !signIn.isError ? END_MESSAGES[location.state?.reason] : null;
 
   const submit = (e) => {
     e.preventDefault();
-    login.mutate({ email, password });
+    signIn.mutate({ login, password });
   };
 
   return (
@@ -41,19 +41,20 @@ export function LoginPage() {
       }
     >
       <FormAlert tone="info">{notice}</FormAlert>
-      <FormAlert>{login.isError && !login.error.issues.length ? login.error.message : null}</FormAlert>
+      <FormAlert>{signIn.isError && !signIn.error.issues.length ? signIn.error.message : null}</FormAlert>
 
       <form className="form" onSubmit={submit} noValidate>
-        <Field label="Email" errors={errors.email}>
+        <Field label="Username or email" errors={errors.login}>
           {(a11y) => (
             <input
               {...a11y}
               className="input"
-              type="email"
-              autoComplete="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              value={login}
+              onChange={(e) => setLogin(e.target.value)}
               autoFocus={!remembered}
             />
           )}
@@ -65,12 +66,12 @@ export function LoginPage() {
               type="button"
               className="link-button"
               onClick={() => {
-                forgetEmail();
+                forgetLogin();
                 setRemembered('');
-                setEmail('');
+                setLogin('');
               }}
             >
-              Use another email
+              Use another account
             </button>
           </p>
         ) : null}
@@ -86,8 +87,8 @@ export function LoginPage() {
             />
           )}
         </Field>
-        <button type="submit" className="btn btn--primary btn--block" disabled={login.isPending}>
-          {login.isPending ? 'Signing in…' : 'Sign in'}
+        <button type="submit" className="btn btn--primary btn--block" disabled={signIn.isPending}>
+          {signIn.isPending ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
     </AuthCard>
