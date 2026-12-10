@@ -6,11 +6,29 @@ const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion:
 /**
  * Game-style dialogue: the companion's portrait and name, text that types itself out (a click or
  * Enter shows it all at once), then the choices. The text is in a live region for screen readers.
+ *
+ * When the node has `input`, the person answers in their own words instead: a writing box whose
+ * submit button sends `{ ...input.submit, data: { note } }` through onChoose.
  */
-export function DialogueBox({ companion, chapterLabel, text, choices, mood, busy, onChoose, collapsed, onExpand }) {
+export function DialogueBox({
+  companion,
+  chapterLabel,
+  text,
+  choices,
+  input,
+  mood,
+  busy,
+  onChoose,
+  collapsed,
+  onExpand,
+}) {
   const [shown, setShown] = useState(0);
+  const [words, setWords] = useState('');
   const firstChoice = useRef(null);
   const done = shown >= text.length;
+
+  // A new line from the companion starts with an empty writing box.
+  useEffect(() => setWords(''), [text]);
 
   useEffect(() => {
     if (prefersReducedMotion()) {
@@ -74,11 +92,64 @@ export function DialogueBox({ companion, chapterLabel, text, choices, mood, busy
         </p>
       </div>
       <div
-        className={choices.length > 4 ? 'dialogue__choices dialogue__choices--many' : 'dialogue__choices'}
+        className={
+          input
+            ? 'dialogue__choices dialogue__choices--wide dialogue__choices--input'
+            : choices.length > 4
+              ? 'dialogue__choices dialogue__choices--wide'
+              : 'dialogue__choices'
+        }
         role="group"
         aria-label="Your answer"
       >
-        {done
+        {done && input ? (
+          <form
+            className="dialogue__write"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const note = words.trim();
+              if (note) onChoose({ ...input.submit, data: { note } });
+            }}
+          >
+            <label className="visually-hidden" htmlFor="dialogue-words">
+              {input.label}
+            </label>
+            <textarea
+              id="dialogue-words"
+              ref={firstChoice}
+              className="dialogue__textarea"
+              value={words}
+              maxLength={input.maxLength}
+              placeholder={input.placeholder}
+              onChange={(e) => setWords(e.target.value)}
+              onKeyDown={(e) => {
+                // Ctrl/Cmd+Enter sends; plain Enter is a new line.
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.form.requestSubmit();
+              }}
+            />
+            <div className="dialogue__write-row">
+              <button type="submit" className="dialogue__choice" disabled={busy || !words.trim()}>
+                <span className="dialogue__arrow" aria-hidden="true">▶</span>
+                {input.submit.label}
+              </button>
+              {choices.map((choice) => (
+                <button
+                  key={choice.label}
+                  type="button"
+                  className="dialogue__choice"
+                  disabled={busy}
+                  onClick={() => onChoose(choice)}
+                >
+                  {choice.label}
+                </button>
+              ))}
+              <span className="dialogue__count">
+                {words.length}/{input.maxLength}
+              </span>
+            </div>
+          </form>
+        ) : null}
+        {done && !input
           ? choices.map((choice, i) => (
               <button
                 key={choice.label}

@@ -49,6 +49,20 @@ describe('check-ins', () => {
     assert.equal(other.status, 400, "someone else's mood");
   });
 
+  test('can be just the person\'s own words, but not empty', async () => {
+    const words = await alice.post('/checkins', { note: 'A lot on my mind about work.' });
+    assert.equal(words.status, 201, JSON.stringify(words.json));
+    assert.equal(words.json.checkin.mood, null);
+    assert.equal(words.json.checkin.note, 'A lot on my mind about work.');
+
+    const empty = await alice.post('/checkins', { note: '   ' });
+    assert.equal(empty.status, 400);
+    assert.deepEqual(empty.json.issues.map((i) => i.path), ['note']);
+
+    // Words alone don't replace today's mood on the island.
+    assert.equal((await alice.get('/home')).json.todayMood.mood.name, 'Calm');
+  });
+
   test('are private to their owner', async () => {
     const mine = (await alice.get('/checkins')).json.items;
     assert.ok(mine.length >= 1);

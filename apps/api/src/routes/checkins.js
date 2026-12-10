@@ -14,18 +14,21 @@ router.use(requireAuth);
 
 const level = (label) => z.int(`${label} must be a whole number`).min(1, `${label} is 1 to 5`).max(5, `${label} is 1 to 5`);
 
-const createBody = z.object({
-  moodId: z.uuid('Choose a mood from your list'),
-  intensity: level('Intensity').default(3),
-  energyLevel: level('Energy').nullable().optional(),
-  note: z
-    .string()
-    .trim()
-    .max(280, 'Keep the note under 280 characters')
-    .nullable()
-    .optional()
-    .transform((value) => value || null),
-});
+// A check-in is a mood, the person's own words, or both.
+const createBody = z
+  .object({
+    moodId: z.uuid('Choose a mood from your list').nullable().optional(),
+    intensity: level('Intensity').default(3),
+    energyLevel: level('Energy').nullable().optional(),
+    note: z
+      .string()
+      .trim()
+      .max(280, 'Keep the note under 280 characters')
+      .nullable()
+      .optional()
+      .transform((value) => value || null),
+  })
+  .refine((body) => body.moodId || body.note, { message: 'Pick a mood or write a few words', path: ['note'] });
 
 const listQuery = z
   .object({ from: dateSchema.optional(), to: dateSchema.optional() })
@@ -62,19 +65,21 @@ router.get('/', validate({ query: listQuery }), async (req, res) => {
 router.post('/', validate({ body: createBody }), async (req, res) => {
   const { moodId, ...fields } = req.valid.body;
   const result = await db.transaction(async (tx) => {
-    const [mood] = await tx
-      .select({ isArchived: moods.isArchived })
-      .from(moods)
-      .where(and(eq(moods.id, moodId), eq(moods.userId, req.userId)));
-    if (!mood || mood.isArchived) {
-      throw new HttpError(400, 'Please check the highlighted fields', undefined, [
-        { path: 'moodId', message: 'Choose a mood from your list' },
-      ]);
+    if (moodId) {
+      const [mood] = await tx
+        .select({ isArchived: moods.isArchived })
+        .from(moods)
+        .where(and(eq(moods.id, moodId), eq(moods.userId, req.userId)));
+      if (!mood || mood.isArchived) {
+        throw new HttpError(400, 'Please check the highlighted fields', undefined, [
+          { path: 'moodId', message: 'Choose a mood from your list' },
+        ]);
+      }
     }
     const checkinDate = await userToday(tx, req.userId);
     const [{ id }] = await tx
       .insert(moodCheckins)
-      .values({ ...fields, moodId, checkinDate, userId: req.userId })
+      .values({ ...fields, moodId: moodId ?? null, checkinDate, userId: req.userId })
       .returning({ id: moodCheckins.id });
     const earned = await recordProgress(tx, req.userId, { quests: ['check_mood'] });
     const [row] = await tx

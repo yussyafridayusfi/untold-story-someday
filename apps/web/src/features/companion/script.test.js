@@ -45,9 +45,9 @@ describe('heavy branches always offer support', () => {
 });
 
 describe('how are you', () => {
-  it('offers the four families, in order', () => {
+  it('offers the four families, then own words', () => {
     const node = buildNode('howAreYou', null, ctx());
-    expect(node.choices.map((c) => c.go)).toEqual(['pick:light', 'pick:neutral', 'pick:all', 'pick:heavy']);
+    expect(node.choices.map((c) => c.go)).toEqual(['pick:light', 'pick:neutral', 'pick:all', 'pick:heavy', 'ownWords']);
   });
 
   it('lists only fitting moods, then a way out to all of them', () => {
@@ -71,6 +71,39 @@ describe('how are you', () => {
       { type: 'checkin', moodId: 'm1', intensity: 3 },
       { type: 'checkin', moodId: 'm1', intensity: 5 },
     ]);
+  });
+});
+
+describe('in my own words', () => {
+  it('is offered next to the four families', () => {
+    const node = buildNode('howAreYou', null, ctx());
+    expect(node.choices.at(-1).go).toBe('ownWords');
+  });
+
+  it('asks for words and sends them on to be heard', () => {
+    const node = buildNode('ownWords', null, ctx());
+    expect(node.input.submit.go).toBe('heard');
+    expect(node.input.maxLength).toBe(280);
+  });
+
+  it('keeps the words alone, or with a feeling, and always offers support', () => {
+    const data = { note: 'work is a lot' };
+    const heard = buildNode('heard', data, ctx());
+    expect(heard.choices.find((c) => c.action?.type === 'checkin').action).toEqual({ type: 'checkin', note: 'work is a lot' });
+    expect(heard.choices.some((c) => c.action?.type === 'support')).toBe(true);
+
+    const pickChoice = heard.choices.find((c) => c.go === 'pick:all');
+    const pick = buildNode('pick:all', pickChoice.data, ctx());
+    const sad = pick.choices.find((c) => c.data?.mood?.name === 'Sad');
+    const strength = buildNode('strength', sad.data, ctx());
+    expect(strength.choices[0].action).toMatchObject({ moodId: 'Sad', note: 'work is a lot' });
+  });
+
+  it('after words alone, offers to keep writing with them', () => {
+    const node = buildNode('after', { note: 'work is a lot' }, ctx());
+    const write = node.choices.find((c) => c.action?.type === 'write');
+    expect(write.action.draft).toBe('work is a lot');
+    expect(write.action.moodId).toBeUndefined();
   });
 });
 

@@ -19,10 +19,25 @@ const EnvSchema = z
     // Absolute limit from sign-in, however active the user is, so a stolen cookie can't live forever.
     SESSION_MAX_HOURS: z.coerce.number().int().min(1).max(24 * 30).default(12),
     TRUST_PROXY: z.string().optional(),
+    // Email. With no SMTP_HOST, emails are printed to the console (development) or kept in memory (tests).
+    APP_URL: z.string().url().default('http://localhost:5173'),
+    SMTP_HOST: z.string().trim().optional(),
+    SMTP_PORT: z.coerce.number().int().positive().default(587),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASS: z.string().optional(),
+    SMTP_SECURE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    MAIL_FROM: z.string().min(3).default('untold story, someday <no-reply@localhost>'),
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.JWT_SECRET !== EXAMPLE_SECRET, {
     message: 'JWT_SECRET is still the example value; generate a real one for production',
     path: ['JWT_SECRET'],
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.SMTP_HOST, {
+    message: 'SMTP_HOST is required in production, or verification emails would never be sent',
+    path: ['SMTP_HOST'],
   });
 
 const parsed = EnvSchema.safeParse(process.env);
@@ -40,6 +55,7 @@ export const env = {
   webOrigins: raw.WEB_ORIGIN.split(',')
     .map((o) => o.trim().replace(/\/$/, ''))
     .filter(Boolean),
+  appUrl: raw.APP_URL.replace(/\/$/, ''),
   sessionMaxAgeMs: raw.SESSION_MINUTES * 60 * 1000,
   sessionAbsoluteSeconds: raw.SESSION_MAX_HOURS * 60 * 60,
   // "1" -> 1 hop; "true"/"false" -> boolean; anything else is passed to Express as-is (e.g. "loopback").

@@ -53,6 +53,13 @@ The dashboard is now **My little world**, a small pixel island with a companion.
 - **Phones:** the profile card squeezed into one word per line. It now drops the avatar and keeps each line whole. Opening the quests card no longer pushes the date off screen.
 - **The mood list covered most of the map.** Lists longer than four choices now go two-up.
 
+## Added after review
+
+- **In my own words.** "How are you?" now has a fifth answer, "In my own words...". It opens a writing box in the dialogue, up to 280 characters; Ctrl+Enter sends. The companion can't read the words, so it never guesses at them. It thanks the person, then offers "Pick a feeling" (the words are saved with the mood and strength), "Just keep my words" (a check-in with no mood) or "Find support". After words alone, it offers to keep writing in the study. The words go to the editor in router state, never in the address bar; the editor will use them in phase 8.
+- **API:** `POST /checkins` takes a mood, a note, or both. Sending neither is a 400 on `note`. A note-only check-in doesn't change today's mood or the mood journey. One new API test; 74 of 74 pass.
+- **The dialogue lays itself out by its own width** (a container query), not the window's. With the sidebar open, the island is much narrower than the window, and the mood list used to squeeze the companion's line into one word per row. Long lists and the writing box now take their own row under the line.
+- Web tests: 20 of 20 pass.
+
 ## Checked by hand (browser pane, desktop 1024×768 and phone 375×812)
 
 - Register, the welcome story, picking a companion, and the island loads.

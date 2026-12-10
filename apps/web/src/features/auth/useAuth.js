@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
+import { rememberEmail } from './rememberedEmail.js';
 import { markSessionEnded } from './session.js';
 
 export const ME_KEY = ['me'];
@@ -37,6 +38,7 @@ function useAuthMutation(path) {
     mutationFn: (body) => api(path, { method: 'POST', body }),
     onSuccess: (data) => {
       markSessionEnded(null);
+      rememberEmail(data.user?.email);
       setAccount(queryClient, data);
     },
   });

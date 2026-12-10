@@ -3,7 +3,9 @@ import { ACHIEVEMENT_TEXT } from '../progress/achievements.js';
 
 // The companion's lines. Plain data plus a little logic: each node is built from the story context
 // (time of day, how long since the last visit, today's mood, the person's own moods) and returns
-// { text, choices: [{ label, go?, data?, action? }] }. Text uses {name} and {companion}.
+// { text, choices: [{ label, go?, data?, action? }], input? }. Text uses {name} and {companion}.
+// A node with `input` asks for the person's own words; submitting goes to `input.submit.go` with
+// { note } as its data, and the note travels with the choices after it into the check-in.
 //
 // Rules for writing lines here: never shame, never diagnose, never advise; quiet days are fine;
 // every heavy branch offers support.
@@ -23,6 +25,8 @@ const WEIGHTS = {
   lonely: 'heavy',
   overwhelmed: 'heavy',
 };
+export const NOTE_MAX = 280;
+
 export const moodWeight = (mood) => WEIGHTS[mood?.name?.toLowerCase()] ?? 'neutral';
 
 /** Pick one of several lines without repeating the last one shown for that node in this tab. */
@@ -132,6 +136,38 @@ export function buildNode(id, data, ctx) {
           { label: 'A bit tired...', go: 'pick:neutral' },
           { label: "It's complicated...", go: 'pick:all' },
           { label: 'Not good today...', go: 'pick:heavy' },
+          { label: 'In my own words...', go: 'ownWords' },
+        ],
+      };
+
+    case 'ownWords':
+      return {
+        mood: 'listening',
+        text: vary('ownWords', [
+          "Tell me anything. What's on your mind? I'll just listen.",
+          "Go ahead, in your own words. There's no right way to say it.",
+        ]),
+        input: {
+          label: "What's on your mind",
+          placeholder: 'Write whatever you like...',
+          maxLength: NOTE_MAX,
+          submit: { label: 'Tell {companion}', go: 'heard' },
+        },
+        choices: [{ label: 'Back', go: 'howAreYou' }],
+      };
+
+    case 'heard':
+      // The companion can't read the words, so it never guesses at them; support is always offered.
+      return {
+        mood: 'gentle',
+        text: vary('heard', [
+          "Thank you for telling me. I'll keep it safe with today. Does a feeling go with it?",
+          "I'm really glad you said it. Want to give it a feeling, or keep it just as it is?",
+        ]),
+        choices: [
+          { label: 'Pick a feeling', go: 'pick:all', data },
+          { label: 'Just keep my words', action: { type: 'checkin', note: data.note }, data },
+          { label: 'Find support', action: { type: 'support' } },
         ],
       };
 
@@ -150,8 +186,8 @@ export function buildNode(id, data, ctx) {
         text: vary(`pick:${arg}`, intro),
         moods: list,
         choices: [
-          ...list.map((m) => ({ label: `${m.emoji} ${m.name}`, go: 'strength', data: { mood: m } })),
-          arg !== 'all' ? { label: 'Something else...', go: 'pick:all' } : null,
+          ...list.map((m) => ({ label: `${m.emoji} ${m.name}`, go: 'strength', data: { ...data, mood: m } })),
+          arg !== 'all' ? { label: 'Something else...', go: 'pick:all', data } : null,
         ].filter(Boolean),
       };
     }
@@ -161,16 +197,35 @@ export function buildNode(id, data, ctx) {
         mood: 'listening',
         text: `${data.mood.emoji} ${data.mood.name}. How strong is it?`,
         choices: [
-          { label: '♥ A little', action: { type: 'checkin', moodId: data.mood.id, intensity: 2 }, data },
-          { label: '♥♥♥ Some', action: { type: 'checkin', moodId: data.mood.id, intensity: 3 }, data },
-          { label: '♥♥♥♥♥ A lot', action: { type: 'checkin', moodId: data.mood.id, intensity: 5 }, data },
+          ...[
+            ['♥ A little', 2],
+            ['♥♥♥ Some', 3],
+            ['♥♥♥♥♥ A lot', 5],
+          ].map(([label, intensity]) => ({
+            label,
+            action: { type: 'checkin', moodId: data.mood.id, intensity, note: data.note },
+            data,
+          })),
         ],
       };
 
     case 'after': {
       const weight = moodWeight(data.mood);
       const prompt = pickPrompt(weight === 'heavy' ? HEAVY_PROMPTS : LIGHT_PROMPTS);
-      const writeChoice = (label) => ({ label, action: { type: 'write', prompt: prompt.key, moodId: data.mood.id } });
+      const writeChoice = (label) => ({
+        label,
+        action: { type: 'write', prompt: prompt.key, moodId: data.mood?.id, draft: data.note },
+      });
+      if (!data.mood) {
+        return {
+          mood: 'gentle',
+          text: vary('after:words', [
+            "Got it. Your words are kept with today. Want to keep writing in the study?",
+            "I'll hold on to that for you. We can write more in the study, or just rest.",
+          ]),
+          choices: [writeChoice('Keep writing'), { label: "That's enough for now", go: 'rest' }],
+        };
+      }
       if (weight === 'light') {
         return {
           mood: 'happy',

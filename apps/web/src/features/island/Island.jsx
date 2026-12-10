@@ -16,7 +16,10 @@ const KEY_DIRS = {
   d: [1, 0],
 };
 
-const dirOf = (dx, dy) => (dx > 0 ? 'right' : dx < 0 ? 'left' : dy < 0 ? 'up' : 'down');
+const isTextField = (el) =>
+  el instanceof HTMLElement && (el.isContentEditable || el.matches('input, textarea, select'));
+
+const dirOf =(dx, dy) => (dx > 0 ? 'right' : dx < 0 ? 'left' : dy < 0 ? 'up' : 'down');
 
 function playerSprite(dir, frame, accent) {
   if (dir === 'up') return spriteUrl('personUp', frame, { accent });
@@ -129,6 +132,8 @@ export function Island({ decorations, accent, companionKind, onArrive, walkReque
 
   const lastKeyStep = useRef(0);
   const onKeyDown = (event) => {
+    // Typing in the dialogue's writing box (or using shortcuts) must never move the avatar.
+    if (event.ctrlKey || event.metaKey || event.altKey || isTextField(event.target)) return;
     const dir = KEY_DIRS[event.key] ?? KEY_DIRS[event.key.toLowerCase?.()];
     if (!dir) return;
     event.preventDefault();

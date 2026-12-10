@@ -371,6 +371,9 @@
 .island__dialogue {
   position: absolute;
   inset: auto 12px 12px;
+  /* The dialogue lays itself out by the room it has, not the window: the island is narrower than
+     the window whenever the sidebar is open. */
+  container-type: inline-size;
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -470,14 +473,89 @@
   gap: 6px;
 }
 
-/* A long list (the mood picker) goes two-up so the box doesn't cover the whole island. */
-.dialogue__choices--many {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Long lists (the mood picker) and the writing box get their own row under the text, so the
+   line being said is never squeezed into a sliver. */
+.dialogue:has(.dialogue__choices--wide) {
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
-@media (min-width: 761px) {
-  .dialogue:has(.dialogue__choices--many) {
-    grid-template-columns: auto minmax(0, 1fr) minmax(300px, 400px);
+.dialogue__choices--wide {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.dialogue__choices--input {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dialogue__write {
+  display: grid;
+  gap: 8px;
+}
+
+.dialogue__textarea {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 2px solid var(--panel-edge);
+  background: #fffaf0;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.45;
+}
+
+.dialogue__textarea:focus-visible {
+  outline: 3px solid var(--leaf);
+  outline-offset: 1px;
+}
+
+.dialogue__write-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dialogue__write-row .dialogue__choice {
+  flex: 0 1 auto;
+}
+
+.dialogue__count {
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+@container (max-width: 640px) {
+  .dialogue {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .dialogue__portrait {
+    width: 60px;
+    height: 60px;
+    align-self: start;
+  }
+
+  .dialogue__portrait img {
+    width: 52px;
+    height: 52px;
+  }
+
+  .dialogue__choices {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dialogue__choices--input {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dialogue__text {
+    font-size: 1rem;
   }
 }
 
@@ -945,31 +1023,6 @@
 @media (max-width: 760px) {
   .today-strip {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dialogue {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 10px;
-  }
-
-  .dialogue__portrait {
-    width: 60px;
-    height: 60px;
-    align-self: start;
-  }
-
-  .dialogue__portrait img {
-    width: 52px;
-    height: 52px;
-  }
-
-  .dialogue__choices {
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .dialogue__text {
-    font-size: 1rem;
   }
 
   .hud-profile {

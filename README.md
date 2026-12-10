@@ -167,7 +167,7 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 | PATCH | `/settings` | any of `{ displayName, timezone, defaultLetterEmail, theme, accent, companionKind, companionName, questsEnabled, celebrationsEnabled, companionChatter, supportContact }`; an empty `defaultLetterEmail` clears it → `{ user, settings }` |
 | GET | `/export` | everything you own as one JSON download (`format: 2`): account, settings, moods, entries with mood and tags, letters in full, check-ins, quests and achievements. No password hash |
 | GET | `/checkins` | `?from&to` → `{ items }`, newest first |
-| POST | `/checkins` | `{ moodId, intensity?, energyLevel?, note? }` → 201 `{ checkin, earned }`; dated on your own today; completes the `check_mood` quest |
+| POST | `/checkins` | `{ moodId?, intensity?, energyLevel?, note? }` → 201 `{ checkin, earned }`; a mood, your own words (note, up to 280 characters), or both; dated on your own today; completes the `check_mood` quest. Words alone don't change today's mood on the island |
 | DELETE | `/checkins/:id` | 204 |
 | GET | `/progress` | `{ quests, achievements, decorations, totals }`; achievements earned before this existed are added quietly (already seen) |
 | POST | `/progress/achievements/seen` | `{ keys }` → 204, after the celebration was shown |

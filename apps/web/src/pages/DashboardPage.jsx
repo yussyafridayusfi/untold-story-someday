@@ -106,7 +106,11 @@ function IslandScene({ user, settings, home, moods }) {
       }
       case 'checkin': {
         try {
-          const result = await checkin.mutateAsync({ moodId: action.moodId, intensity: action.intensity });
+          const result = await checkin.mutateAsync({
+            moodId: action.moodId ?? null,
+            intensity: action.intensity,
+            note: action.note ?? null,
+          });
           heavyDay.current = moodWeight(choice.data?.mood) === 'heavy';
           const newly = settings.celebrationsEnabled ? result.earned : [];
           if (newly.length) {
@@ -123,7 +127,8 @@ function IslandScene({ user, settings, home, moods }) {
         const prompt = action.prompt ?? pickPrompt().key;
         const params = new URLSearchParams({ prompt });
         if (action.moodId) params.set('mood', action.moodId);
-        return navigate(`/journal/new?${params}`);
+        // Their own words ride along in router state, never in the address bar.
+        return navigate(`/journal/new?${params}`, action.draft ? { state: { draft: action.draft } } : undefined);
       }
       case 'go':
         return navigate(action.to);
@@ -185,6 +190,7 @@ function IslandScene({ user, settings, home, moods }) {
             chapterLabel={chapterLabel(home, settings.timezone)}
             text={text}
             choices={choices}
+            input={node.input ? { ...node.input, submit: { ...node.input.submit, label: fill(node.input.submit.label, ctx) } } : null}
             mood={node.mood}
             busy={checkin.isPending}
             onChoose={onChoose}

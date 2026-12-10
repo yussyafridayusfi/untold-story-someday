@@ -31,10 +31,17 @@ export const users = pgTable('users', {
   id: id(),
   // Stored lowercased by the API, so the unique constraint is effectively case-insensitive.
   email: text('email').notNull().unique(),
+  // Also stored lowercased; people sign in with either this or their email.
+  username: text('username').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   displayName: text('display_name').notNull(),
   // Carried in the session token; bumping it (password change) ends every other session.
   sessionVersion: integer('session_version').notNull().default(0),
+  // Null until the link in the welcome email is opened. Unverified accounts still work, with a reminder.
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+  // Only a SHA-256 of the emailed token is kept, so a database leak can't verify anyone.
+  emailVerifyTokenHash: text('email_verify_token_hash'),
+  emailVerifyExpiresAt: timestamp('email_verify_expires_at', { withTimezone: true }),
   createdAt: createdAt(),
 });
 

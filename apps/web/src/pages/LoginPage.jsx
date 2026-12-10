@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { AuthCard } from '../components/AuthCard.jsx';
 import { Field, FormAlert, PasswordInput } from '../components/Form.jsx';
+import { forgetEmail, rememberedEmail } from '../features/auth/rememberedEmail.js';
 import { useLogin } from '../features/auth/useAuth.js';
 import { fieldErrors } from '../lib/api.js';
 
@@ -13,7 +14,9 @@ const END_MESSAGES = {
 export function LoginPage() {
   const location = useLocation();
   const login = useLogin();
-  const [email, setEmail] = useState('');
+  // After a sign-out the email is filled in, so only the password needs typing.
+  const [remembered, setRemembered] = useState(rememberedEmail);
+  const [email, setEmail] = useState(remembered);
   const [password, setPassword] = useState('');
 
   const errors = fieldErrors(login.error);
@@ -51,15 +54,33 @@ export function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              autoFocus={!remembered}
             />
           )}
         </Field>
+        {remembered ? (
+          <p className="field__hint">
+            Not you?{' '}
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                forgetEmail();
+                setRemembered('');
+                setEmail('');
+              }}
+            >
+              Use another email
+            </button>
+          </p>
+        ) : null}
         <Field label="Password" errors={errors.password}>
           {(a11y) => (
             <PasswordInput
               {...a11y}
               autoComplete="current-password"
               required
+              autoFocus={Boolean(remembered)}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
