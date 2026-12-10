@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { db } from '../db/index.js';
 import { entryTags, journalEntries, moods, tags } from '../db/schema.js';
 import { HttpError, notFound } from '../lib/http-error.js';
+import { recordProgress } from '../lib/progress.js';
 import { dateSchema, escapeLike, tagNameSchema, uuidParam } from '../lib/validators.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validate } from '../middleware/validate.js';
@@ -38,6 +39,11 @@ const entryFields = {
   moodIntensity: level('Intensity'),
   energyLevel: level('Energy').nullable(),
   tags: tagListSchema,
+  // Which reflection prompt the entry started from (the web app's own list); only its key is kept.
+  promptKey: z
+    .string()
+    .regex(/^[a-z0-9_]{1,40}$/, 'Unknown prompt')
+    .nullable(),
 };
 
 const createBody = z.object({
@@ -47,6 +53,7 @@ const createBody = z.object({
   moodId: entryFields.moodId.optional(),
   moodIntensity: entryFields.moodIntensity.optional(),
   energyLevel: entryFields.energyLevel.optional(),
+  promptKey: entryFields.promptKey.optional(),
   tags: entryFields.tags.default([]),
 });
 
@@ -83,6 +90,7 @@ const entryColumns = {
   moodId: journalEntries.moodId,
   moodIntensity: journalEntries.moodIntensity,
   energyLevel: journalEntries.energyLevel,
+  promptKey: journalEntries.promptKey,
   createdAt: journalEntries.createdAt,
   updatedAt: journalEntries.updatedAt,
   mood: {
@@ -139,6 +147,15 @@ async function setEntryTags(tx, userId, entryId, names) {
     .from(tags)
     .where(and(eq(tags.userId, userId), inArray(tags.name, names)));
   await tx.insert(entryTags).values(rows.map((row) => ({ entryId, tagId: row.id })));
+}
+
+/** Today's quests an entry write completes. Editing an old entry still counts as reflecting today. */
+function entryQuests(fields, { created }) {
+  const quests = [];
+  if (created) quests.push('write_memory');
+  if (fields.moodId) quests.push('check_mood');
+  if (fields.promptKey) quests.push('reflect');
+  return quests;
 }
 
 // ---------- Routes ----------
@@ -209,6 +226,7 @@ router.post('/', validate({ body: createBody }), async (req, res) => {
       .values({ ...fields, userId: req.userId })
       .returning({ id: journalEntries.id });
     await setEntryTags(tx, req.userId, id, tagNames);
+    await recordProgress(tx, req.userId, { quests: entryQuests(fields, { created: true }) });
     return readEntry(tx, req.userId, id);
   });
   res.status(201).json(entry);
@@ -235,6 +253,7 @@ router.patch('/:id', validate({ params: uuidParam, body: updateBody }), async (r
       .set({ ...fields, updatedAt: sql`now()` })
       .where(and(eq(journalEntries.id, id), eq(journalEntries.userId, req.userId)));
     if (tagNames) await setEntryTags(tx, req.userId, id, tagNames);
+    await recordProgress(tx, req.userId, { quests: entryQuests(fields, { created: false }) });
     return readEntry(tx, req.userId, id);
   });
   res.json(entry);

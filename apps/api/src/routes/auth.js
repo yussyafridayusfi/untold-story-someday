@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { env } from '../config.js';
 import { db, isUniqueViolation } from '../db/index.js';
 import { settings, users } from '../db/schema.js';
-import { createUserWithDefaults, publicUserColumns } from '../db/seed.js';
+import { createUserWithDefaults, publicSettingsColumns, publicUserColumns } from '../db/seed.js';
 import { HttpError, conflict, unauthorized } from '../lib/http-error.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 import { clearSessionCookie, setSessionCookie } from '../lib/session.js';
@@ -33,12 +33,6 @@ const changePasswordBody = z.object({
   currentPassword: z.string({ error: 'Enter your current password' }).min(1, 'Enter your current password').max(1024),
   newPassword: newPasswordSchema,
 });
-
-const publicSettingsColumns = {
-  timezone: settings.timezone,
-  defaultLetterEmail: settings.defaultLetterEmail,
-  theme: settings.theme,
-};
 
 async function authPayload(user) {
   const [userSettings] = await db.select(publicSettingsColumns).from(settings).where(eq(settings.userId, user.id));

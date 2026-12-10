@@ -12,6 +12,7 @@ import { MoodsPage } from './pages/MoodsPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 import { SettingsPage } from './pages/SettingsPage.jsx';
+import { WelcomePage } from './pages/WelcomePage.jsx';
 
 export const router = createBrowserRouter([
   {
@@ -25,6 +26,8 @@ export const router = createBrowserRouter([
     path: '/',
     element: <RequireAuth />,
     children: [
+      // The first visit: meet your companion. Full screen, outside the app shell.
+      { path: 'welcome', element: <WelcomePage /> },
       {
         element: <AppLayout />,
         children: [

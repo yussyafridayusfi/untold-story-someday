@@ -66,11 +66,11 @@ describe('drafts', () => {
 });
 
 describe('scheduling', () => {
-  test('needs a body, a recipient and a future time', async () => {
+  test('needs a body and a future time; the email is optional', async () => {
     const draft = (await alice.post('/letters', {})).json;
     const r = await alice.post(`/letters/${draft.id}/schedule`, { deliverAt: inHours(-1) });
     assert.equal(r.status, 400);
-    assert.deepEqual(r.json.issues.map((i) => i.path).sort(), ['body', 'deliverAt', 'recipientEmail']);
+    assert.deepEqual(r.json.issues.map((i) => i.path).sort(), ['body', 'deliverAt']);
     assert.equal((await alice.get(`/letters/${draft.id}`)).json.status, 'draft');
   });
 
@@ -89,7 +89,7 @@ describe('scheduling', () => {
     // Still has to be deliverable after an edit.
     assert.equal((await alice.patch(`/letters/${letter.id}`, { body: '  ' })).status, 400);
     assert.equal((await alice.patch(`/letters/${letter.id}`, { deliverAt: inHours(-2) })).status, 400);
-    assert.equal((await alice.patch(`/letters/${letter.id}`, { recipientEmail: null })).status, 400);
+    assert.equal((await alice.patch(`/letters/${letter.id}`, { recipientEmail: null })).status, 200, 'email is optional');
 
     assert.equal((await alice.post(`/letters/${letter.id}/schedule`, {})).status, 409, 'already scheduled');
   });

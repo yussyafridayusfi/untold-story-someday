@@ -16,6 +16,20 @@ export const DEFAULT_MOODS = [
   { name: 'Content', emoji: '🙂', color: '#84CC16' },
 ];
 
+// The settings the client sees (GET /auth/me, /settings). Shared so the two can't drift apart.
+export const publicSettingsColumns = {
+  timezone: settings.timezone,
+  defaultLetterEmail: settings.defaultLetterEmail,
+  theme: settings.theme,
+  accent: settings.accent,
+  companionKind: settings.companionKind,
+  companionName: settings.companionName,
+  questsEnabled: settings.questsEnabled,
+  celebrationsEnabled: settings.celebrationsEnabled,
+  companionChatter: settings.companionChatter,
+  supportContact: settings.supportContact,
+};
+
 // Columns safe to send to the client. Never select password_hash into a response.
 export const publicUserColumns = {
   id: users.id,

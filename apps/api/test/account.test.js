@@ -40,6 +40,14 @@ describe('settings', () => {
       timezone: 'Europe/Berlin',
       theme: 'dark',
       defaultLetterEmail: 'future.me@example.test',
+      // Untouched personal settings keep their defaults.
+      accent: 'sage',
+      companionKind: null,
+      companionName: null,
+      questsEnabled: true,
+      celebrationsEnabled: true,
+      companionChatter: true,
+      supportContact: null,
     });
     const me = await alice.get('/auth/me');
     assert.equal(me.json.user.displayName, 'Alice');
@@ -148,7 +156,8 @@ describe('export', () => {
     assert.equal(r.res.headers.get('cache-control'), 'no-store');
 
     const data = r.json;
-    assert.equal(data.format, 1);
+    assert.equal(data.format, 2);
+    assert.ok(Array.isArray(data.checkins) && Array.isArray(data.quests) && Array.isArray(data.achievements));
     assert.equal(data.account.email, carol.email);
     assert.equal(data.settings.timezone, 'Asia/Jakarta');
     assert.equal(data.moods.length, 12);

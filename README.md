@@ -143,7 +143,7 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 | `npm run db:migrate` | Apply pending migrations in `apps/api/drizzle/` |
 | `npm run db:generate` | After editing `schema.js`: write a new migration (run `npx drizzle-kit generate --name=<name>` inside `apps/api` to name it) |
 | `npm run db:studio` | Browse the database in Drizzle Studio |
-| `npm test` | API integration tests (`apps/api/test/`). They use the database in `DATABASE_URL`, create accounts under `@auth-test.invalid` and delete them afterwards |
+| `npm test` | API integration tests (`apps/api/test/`), then the web unit tests. The API tests use the database in `DATABASE_URL`, create accounts under `@auth-test.invalid` and delete them afterwards. The web tests (Vitest, `apps/web/src/**/*.test.js`) cover the companion's dialogue rules and the island map, and need no server |
 | `npm run backup` | `bash scripts/backup.sh`: dump to `backups/` (see the script header for options and restore) |
 
 ## Accounts and sessions
@@ -164,8 +164,14 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 | GET | `/auth/me` | current user, or 401 |
 | POST | `/auth/password` | `{ currentPassword, newPassword }` → 204 + a new cookie; other sessions end. A wrong current password is a 400 on `currentPassword` |
 | GET | `/settings` | `{ user, settings }` |
-| PATCH | `/settings` | any of `{ displayName, timezone, defaultLetterEmail, theme }`; an empty `defaultLetterEmail` clears it → `{ user, settings }` |
-| GET | `/export` | everything you own as one JSON download (`format: 1`): account, settings, moods, entries with mood and tags, letters in full. No password hash |
+| PATCH | `/settings` | any of `{ displayName, timezone, defaultLetterEmail, theme, accent, companionKind, companionName, questsEnabled, celebrationsEnabled, companionChatter, supportContact }`; an empty `defaultLetterEmail` clears it → `{ user, settings }` |
+| GET | `/export` | everything you own as one JSON download (`format: 2`): account, settings, moods, entries with mood and tags, letters in full, check-ins, quests and achievements. No password hash |
+| GET | `/checkins` | `?from&to` → `{ items }`, newest first |
+| POST | `/checkins` | `{ moodId, intensity?, energyLevel?, note? }` → 201 `{ checkin, earned }`; dated on your own today; completes the `check_mood` quest |
+| DELETE | `/checkins/:id` | 204 |
+| GET | `/progress` | `{ quests, achievements, decorations, totals }`; achievements earned before this existed are added quietly (already seen) |
+| POST | `/progress/achievements/seen` | `{ keys }` → 204, after the celebration was shown |
+| GET | `/home` | the island in one call: day of year, chapter and its title, days since the last visit, today's mood, quests, 14-day mood journey, 4 recent memories, letters ready to open, unseen achievements, decorations |
 | GET | `/health` | `{ ok: true }` when the DB answers |
 | GET | `/moods` | all your moods in order, archived included, each with `entryCount` |
 | POST | `/moods` | `{ name, emoji, color }` → 201; added at the end; 409 if the name exists |
@@ -183,7 +189,8 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 | GET | `/letters/:id` | one letter; `body` is `null` while it is sealed |
 | POST | `/letters` | `{ subject?, body?, recipientEmail?, deliverAt? }` → 201 draft |
 | PATCH | `/letters/:id` | same fields; a draft any time, a scheduled letter only until 24 hours before `deliverAt` (409 after); never once sent |
-| POST | `/letters/:id/schedule` | seals a draft; needs a body, a recipient and a future `deliverAt` |
+| POST | `/letters/:id/schedule` | seals a draft; needs a body and a future `deliverAt` (the email is optional) |
+| POST | `/letters/:id/open` | once its day has come: records the first `openedAt` and returns the letter; 409 before then |
 | POST | `/letters/:id/cancel` | a scheduled letter goes back to a draft |
 | DELETE | `/letters/:id` | 204; anything except a letter being sent |
 
@@ -206,8 +213,10 @@ Errors are JSON: `{ error }`, plus `issues: [{ path, message }]` for validation 
 3. **Calendar** (done): the **Calendar Notes** page: a month grid tinted by mood, with markers for letters due, a panel for the selected day, and arrow-key navigation
 4. **Letters to the future** (done): presets, drafts, seal and schedule, editable until 24 hours before the date, then sealed; on the date the letter opens in the app. **No email is sent**; the page says so
 5. **Settings** (done): name, time zone, theme and letter recipient; change password (signs out other browsers); download all your data as JSON
+6. **Story-house foundation** (done): check-ins, gentle daily quests, achievements that grow the island, the `/home` story aggregate, companion and personal settings, letters that unlock in the app without an email, export format 2, and the CC0 pixel tiles
+7. **The island** (done): "My little world", a walkable pixel island (tap, click, arrow keys/WASD or an on-screen D-pad) where each building opens a page; a companion picked at the first visit who asks how you are in a scripted dialogue and records a check-in; a HUD with the year's progress, today's mood and optional quests; gentle celebrations that light up the island
+8. **The study** (next): the Memory collection as a scrapbook, and an editor that starts from the companion's prompt
 
-The Dashboard is still the placeholder from phase 1.
 
 ## Not built yet
 

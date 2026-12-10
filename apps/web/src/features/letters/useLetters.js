@@ -35,6 +35,8 @@ function useLetterAction(mutationFn) {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: letterKeys.list });
       queryClient.invalidateQueries({ queryKey: ['calendar'] });
+      queryClient.invalidateQueries({ queryKey: ['home'] });
+      queryClient.invalidateQueries({ queryKey: ['progress'] });
     },
   });
 }
@@ -57,6 +59,8 @@ export function useDeleteLetter() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: letterKeys.list });
       queryClient.invalidateQueries({ queryKey: ['calendar'] });
+      queryClient.invalidateQueries({ queryKey: ['home'] });
+      queryClient.invalidateQueries({ queryKey: ['progress'] });
     },
   });
 }

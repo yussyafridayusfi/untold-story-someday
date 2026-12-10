@@ -55,5 +55,8 @@ export function useRefreshAfterEntryChange() {
     queryClient.invalidateQueries({ queryKey: TAGS_KEY });
     queryClient.invalidateQueries({ queryKey: ['moods'] });
     queryClient.invalidateQueries({ queryKey: ['calendar'] });
+    // Writing moves quests, achievements and the island along.
+    queryClient.invalidateQueries({ queryKey: ['home'] });
+    queryClient.invalidateQueries({ queryKey: ['progress'] });
   }, [queryClient]);
 }

@@ -1,14 +1,27 @@
 import { Router } from 'express';
 import { asc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
-import { entryTags, journalEntries, letters, moods, settings, tags, users } from '../db/schema.js';
+import {
+  achievements,
+  entryTags,
+  journalEntries,
+  letters,
+  moodCheckins,
+  moods,
+  questCompletions,
+  settings,
+  tags,
+  users,
+} from '../db/schema.js';
+import { publicSettingsColumns } from '../db/seed.js';
 import { requireAuth } from '../middleware/require-auth.js';
 
 const router = Router();
 router.use(requireAuth);
 
 // Bump when the shape of the file changes, so an importer can tell versions apart.
-const EXPORT_FORMAT = 1;
+// 2: settings carry the companion and personal touches; adds checkins, quests and achievements.
+const EXPORT_FORMAT = 2;
 
 /**
  * Everything the account owns, as one JSON file. Sealed letters are included in full: this is the
@@ -25,7 +38,7 @@ router.get('/', async (req, res) => {
       .where(eq(users.id, userId));
 
     const [userSettings] = await tx
-      .select({ timezone: settings.timezone, defaultLetterEmail: settings.defaultLetterEmail, theme: settings.theme })
+      .select(publicSettingsColumns)
       .from(settings)
       .where(eq(settings.userId, userId));
 
@@ -74,13 +87,49 @@ router.get('/', async (req, res) => {
         deliverAt: letters.deliverAt,
         status: letters.status,
         sentAt: letters.sentAt,
+        openedAt: letters.openedAt,
         createdAt: letters.createdAt,
       })
       .from(letters)
       .where(eq(letters.userId, userId))
       .orderBy(asc(letters.createdAt));
 
-    return { account, settings: userSettings, moods: moodRows, entries: entryRows, letters: letterRows };
+    const checkinRows = await tx
+      .select({
+        id: moodCheckins.id,
+        checkinDate: moodCheckins.checkinDate,
+        moodId: moodCheckins.moodId,
+        intensity: moodCheckins.intensity,
+        energyLevel: moodCheckins.energyLevel,
+        note: moodCheckins.note,
+        createdAt: moodCheckins.createdAt,
+      })
+      .from(moodCheckins)
+      .where(eq(moodCheckins.userId, userId))
+      .orderBy(asc(moodCheckins.createdAt));
+
+    const questRows = await tx
+      .select({ date: questCompletions.questDate, quest: questCompletions.questKey, completedAt: questCompletions.completedAt })
+      .from(questCompletions)
+      .where(eq(questCompletions.userId, userId))
+      .orderBy(asc(questCompletions.questDate));
+
+    const achievementRows = await tx
+      .select({ key: achievements.key, earnedAt: achievements.earnedAt })
+      .from(achievements)
+      .where(eq(achievements.userId, userId))
+      .orderBy(asc(achievements.earnedAt));
+
+    return {
+      account,
+      settings: userSettings,
+      moods: moodRows,
+      entries: entryRows,
+      letters: letterRows,
+      checkins: checkinRows,
+      quests: questRows,
+      achievements: achievementRows,
+    };
   });
 
   const exportedAt = new Date();

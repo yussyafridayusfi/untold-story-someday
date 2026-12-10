@@ -4,6 +4,7 @@ import './styles/journal.css';
 import './styles/calendar.css';
 import './styles/letters.css';
 import './styles/settings.css';
+import './styles/island.css';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

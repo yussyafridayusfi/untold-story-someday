@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { db, isUniqueViolation } from '../db/index.js';
 import { journalEntries, moods } from '../db/schema.js';
 import { badRequest, conflict, notFound } from '../lib/http-error.js';
+import { recordProgress } from '../lib/progress.js';
 import { emojiSchema, hexColorSchema, moodNameSchema, uuidParam } from '../lib/validators.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validate } from '../middleware/validate.js';
@@ -59,17 +60,21 @@ router.get('/', async (req, res) => {
 router.post('/', validate({ body: createBody }), async (req, res) => {
   const { name, emoji, color } = req.valid.body;
   try {
-    const [mood] = await db
-      .insert(moods)
-      .values({
-        userId: req.userId,
-        name,
-        emoji,
-        color,
-        // New moods go to the end of the user's list.
-        sortOrder: sql`(select coalesce(max(${moods.sortOrder}), -1) + 1 from ${moods} where ${moods.userId} = ${req.userId})`,
-      })
-      .returning(moodColumns);
+    const mood = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(moods)
+        .values({
+          userId: req.userId,
+          name,
+          emoji,
+          color,
+          // New moods go to the end of the user's list.
+          sortOrder: sql`(select coalesce(max(${moods.sortOrder}), -1) + 1 from ${moods} where ${moods.userId} = ${req.userId})`,
+        })
+        .returning(moodColumns);
+      await recordProgress(tx, req.userId);
+      return row;
+    });
     res.status(201).json({ ...mood, entryCount: 0 });
   } catch (err) {
     if (isUniqueViolation(err, 'moods_user_id_name_unique')) throw duplicateName();

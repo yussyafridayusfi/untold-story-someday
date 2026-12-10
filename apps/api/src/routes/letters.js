@@ -4,14 +4,16 @@ import { z } from 'zod';
 import { db } from '../db/index.js';
 import { letters } from '../db/schema.js';
 import { HttpError, conflict, notFound } from '../lib/http-error.js';
+import { recordProgress } from '../lib/progress.js';
 import { emailSchema, uuidParam } from '../lib/validators.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validate } from '../middleware/validate.js';
 
 // TODO(email delivery): nothing sends these. A future worker would pick
 // `status = 'scheduled' AND deliver_at <= now()` (index letters_status_deliver_at_idx), set `sending`,
-// send, then set `sent` (sent_at) or `failed` (attempts, last_error). Until then a scheduled letter
-// simply opens here in the app once its time has passed.
+// send, then set `sent` (sent_at) or `failed` (attempts, last_error). Only letters with a recipient
+// would be emailed: every scheduled letter unlocks here in the app (the time capsule) once its time
+// has passed, and POST /:id/open records the first opening.
 
 const router = Router();
 router.use(requireAuth);
@@ -60,6 +62,7 @@ const columns = {
   deliverAt: letters.deliverAt,
   status: letters.status,
   sentAt: letters.sentAt,
+  openedAt: letters.openedAt,
   createdAt: letters.createdAt,
 };
 
@@ -100,11 +103,10 @@ const updateBody = z
   .refine((body) => Object.keys(body).length > 0, 'Nothing to update');
 const scheduleBody = z.object(fields).partial();
 
-/** What a scheduled letter needs: a body, a recipient and a delivery time in the future. */
+/** What a scheduled letter needs: a body and an opening time in the future. The email is optional. */
 function scheduleProblems(letter, now = new Date()) {
   const issues = [];
   if (!letter.body?.trim()) issues.push({ path: 'body', message: 'Write something before sealing the letter' });
-  if (!letter.recipientEmail) issues.push({ path: 'recipientEmail', message: 'Add the email it should go to' });
   if (!letter.deliverAt) issues.push({ path: 'deliverAt', message: 'Pick a delivery date and time' });
   else if (new Date(letter.deliverAt) <= now) issues.push({ path: 'deliverAt', message: 'Pick a time in the future' });
   return issues;
@@ -188,12 +190,28 @@ router.post('/:id/schedule', validate({ params: uuidParam, body: scheduleBody })
     const next = { ...current, ...req.valid.body };
     const problems = scheduleProblems(next);
     if (problems.length) throw invalid(problems);
-    return updateOwn(tx, req.userId, current.id, {
+    const row = await updateOwn(tx, req.userId, current.id, {
       ...req.valid.body,
       status: 'scheduled',
       attempts: 0,
       lastError: null,
     });
+    await recordProgress(tx, req.userId);
+    return row;
+  });
+  res.json(present(letter));
+});
+
+// Opening an unlocked letter. Only the first opening is recorded; opening again just reads it.
+router.post('/:id/open', validate({ params: uuidParam }), async (req, res) => {
+  const letter = await db.transaction(async (tx) => {
+    const current = await lockOwnLetter(tx, req.userId, req.valid.params.id);
+    const { phase } = letterRules(current);
+    if (phase !== 'due' && phase !== 'sent') throw conflict('This letter is still waiting for its day.');
+    if (current.openedAt) return current;
+    const row = await updateOwn(tx, req.userId, current.id, { openedAt: sql`now()` });
+    await recordProgress(tx, req.userId);
+    return row;
   });
   res.json(present(letter));
 });

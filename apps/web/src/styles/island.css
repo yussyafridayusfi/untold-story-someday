@@ -1,0 +1,1059 @@
+/*
+  The island: a pixel world with game-style panels. Panels use their own warm "parchment" palette in
+  both light and dark themes, like a game UI sitting on top of the world; text on them is always
+  the dark ink colour, so contrast doesn't depend on the theme.
+*/
+
+:root {
+  --panel: #fdf3df;
+  --panel-2: #f6e5c3;
+  --panel-edge: #8a5a3c;
+  --panel-shadow: #5a3a2a;
+  --ink: #3b2a2a;
+  --ink-soft: #6b4f3f;
+  --leaf: #4f9a4a;
+  --leaf-soft: #dcefcf;
+  --sea: #5fa8d8;
+}
+
+.main--island {
+  padding: 16px clamp(8px, 2vw, 24px) 48px;
+}
+
+.nav__icon {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  font-size: 1.05rem;
+}
+
+/* ---------- World ---------- */
+
+.island-page {
+  display: grid;
+  gap: 16px;
+}
+
+.island__frame {
+  position: relative;
+  height: clamp(440px, 74vh, 780px);
+  /* clip, not hidden: a hidden box can still be scrolled by focus (Tab onto a choice), which would
+     slide the whole scene sideways. */
+  overflow: clip;
+  border-radius: 16px;
+  border: 4px solid var(--panel-shadow);
+  background: var(--sea);
+  outline-offset: 4px;
+}
+
+.island__map {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: transform 170ms linear;
+  touch-action: manipulation;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.island__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.island__sprite {
+  position: absolute;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+  transition: transform 170ms linear;
+}
+
+.island__sprite--buddy {
+  animation: bob 2.4s ease-in-out infinite;
+}
+
+@keyframes bob {
+  50% {
+    translate: 0 -3px;
+  }
+}
+
+.island__glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  animation: flicker 3s ease-in-out infinite;
+}
+
+/* The halo spills past its tile. It lives on a pseudo-element because a `scale` on the span itself
+   would also multiply the inline translate that places it. */
+.island__glow::after {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: radial-gradient(circle, rgb(255 214 120 / 0.8) 0%, rgb(255 190 90 / 0.3) 45%, transparent 70%);
+}
+
+@keyframes flicker {
+  50% {
+    opacity: 0.65;
+  }
+}
+
+.island__places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.pill-btn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--panel-edge);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.pill-btn:hover {
+  background: var(--panel-2);
+}
+
+.pill-btn__sub {
+  font-weight: 500;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+/* ---------- Panels (HUD and dialogue) ---------- */
+
+.hud-card,
+.dialogue,
+.dialogue-mini {
+  background: var(--panel);
+  color: var(--ink);
+  border: 3px solid var(--panel-edge);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 var(--panel-shadow);
+}
+
+.hud {
+  position: absolute;
+  inset: 12px 12px auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.hud > * {
+  pointer-events: auto;
+}
+
+.hud__left,
+.hud__right {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.hud__right {
+  justify-items: end;
+}
+
+.hud-card {
+  margin: 0;
+  padding: 8px 12px;
+}
+
+.hud-card__label {
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.hud-profile {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 220px;
+}
+
+.hud-profile__avatar {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 3px solid var(--panel-edge);
+  background: var(--leaf-soft);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.hud-profile__avatar img {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+  margin-top: 6px;
+}
+
+.hud-profile__text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+}
+
+.hud-profile__name,
+.hud-profile__day,
+.hud-profile__sub {
+  margin: 0;
+}
+
+.hud-profile__name {
+  font-weight: 750;
+}
+
+.hud-profile__day {
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.hud-profile__sub {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.hud-bar {
+  display: block;
+  height: 10px;
+  border-radius: 6px;
+  border: 2px solid var(--panel-edge);
+  background: #fff8ea;
+  overflow: hidden;
+}
+
+.hud-bar__fill {
+  display: block;
+  height: 100%;
+  background: #f2b84b;
+}
+
+.hud-mood__value,
+.hud-mood__empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.hud-mood__empty {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.hud-mood__emoji {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.hud-hearts {
+  display: inline-flex;
+  gap: 2px;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.hud-heart {
+  color: #e3cfae;
+}
+
+.hud-heart--on {
+  color: #e5647d;
+}
+
+.hud-row {
+  display: flex;
+  gap: 8px;
+}
+
+.hud-date {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hud-gear {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  text-decoration: none;
+}
+
+.hud-quests-toggle {
+  display: none;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hud-quests {
+  width: 230px;
+}
+
+.hud-quests ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.hud-quest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hud-quest:hover {
+  background: var(--panel-2);
+}
+
+.hud-quest__leaf {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px dashed var(--leaf);
+  color: var(--leaf);
+  font-weight: 800;
+  flex: none;
+}
+
+.hud-quest--done .hud-quest__leaf {
+  border-style: solid;
+  background: var(--leaf-soft);
+}
+
+.hud-quests__note {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+/* ---------- Dialogue ---------- */
+
+.island__dialogue {
+  position: absolute;
+  inset: auto 12px 12px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.island__dialogue > * {
+  pointer-events: auto;
+}
+
+.dialogue {
+  width: min(100%, 980px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(200px, 280px);
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+}
+
+.dialogue__portrait {
+  width: 96px;
+  height: 96px;
+  border-radius: 12px;
+  background: var(--panel-2);
+  border: 3px solid var(--panel-edge);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+}
+
+.dialogue__portrait img {
+  width: 80px;
+  height: 80px;
+  image-rendering: pixelated;
+}
+
+.dialogue__portrait--happy img {
+  animation: hop 0.6s ease-in-out 2;
+}
+
+@keyframes hop {
+  50% {
+    translate: 0 -8px;
+  }
+}
+
+.dialogue__body {
+  min-width: 0;
+  cursor: default;
+}
+
+.dialogue__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+
+.dialogue__name > span:first-child {
+  padding: 2px 12px;
+  border-radius: 8px;
+  background: #f2c66d;
+  border: 2px solid var(--panel-edge);
+  font-weight: 800;
+}
+
+.dialogue__chapter {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.dialogue__text {
+  margin: 0;
+  font-size: 1.08rem;
+  line-height: 1.5;
+  min-height: 3em;
+}
+
+.dialogue__skip {
+  margin-left: 6px;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+  animation: blink 1s steps(2) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.dialogue__choices {
+  display: grid;
+  gap: 6px;
+}
+
+/* A long list (the mood picker) goes two-up so the box doesn't cover the whole island. */
+.dialogue__choices--many {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 761px) {
+  .dialogue:has(.dialogue__choices--many) {
+    grid-template-columns: auto minmax(0, 1fr) minmax(300px, 400px);
+  }
+}
+
+.dialogue__choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 2px solid var(--panel-edge);
+  background: #fffaf0;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dialogue__choice:hover,
+.dialogue__choice:focus-visible {
+  background: var(--leaf-soft);
+  border-color: var(--leaf);
+}
+
+.dialogue__arrow {
+  font-size: 0.7rem;
+  color: var(--leaf);
+  visibility: hidden;
+}
+
+.dialogue__choice:hover .dialogue__arrow,
+.dialogue__choice:focus-visible .dialogue__arrow {
+  visibility: visible;
+}
+
+.dialogue-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  padding: 6px 14px 6px 6px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dialogue-mini .dialogue__portrait {
+  width: 48px;
+  height: 48px;
+  border-width: 2px;
+}
+
+.dialogue-mini .dialogue__portrait img {
+  width: 40px;
+  height: 40px;
+}
+
+/* ---------- D-pad (touch screens) ---------- */
+
+.dpad {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  grid-template-rows: repeat(3, 48px);
+  gap: 2px;
+  z-index: 0;
+}
+
+.dpad__btn {
+  border-radius: 10px;
+  border: 2px solid var(--panel-edge);
+  background: rgb(253 243 223 / 0.85);
+  color: var(--ink);
+  font-size: 1rem;
+  touch-action: none;
+}
+
+.dpad__btn--up {
+  grid-area: 1 / 2;
+}
+.dpad__btn--left {
+  grid-area: 2 / 1;
+}
+.dpad__btn--right {
+  grid-area: 2 / 3;
+}
+.dpad__btn--down {
+  grid-area: 3 / 2;
+}
+
+.island__dialogue {
+  z-index: 1;
+}
+
+/* ---------- Celebration ---------- */
+
+.celebration {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.celebration__piece {
+  position: absolute;
+  top: -12px;
+  animation: confetti 2.4s ease-in forwards;
+}
+
+@keyframes confetti {
+  to {
+    transform: translate(var(--drift), 110vh) rotate(540deg);
+  }
+}
+
+.celebration__toast {
+  position: absolute;
+  top: 96px;
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: #fff3d1;
+  color: var(--ink);
+  border: 3px solid #e7a93b;
+  font-weight: 800;
+  white-space: nowrap;
+  animation: pop 0.4s ease-out;
+}
+
+@keyframes pop {
+  from {
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+
+/* ---------- Below the island ---------- */
+
+.today-strip {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
+  gap: 16px;
+}
+
+.today-card {
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.today-card__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 1rem;
+}
+
+.today-card__sub,
+.today-card__note,
+.today-card__empty {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.today-card__note {
+  margin: 10px 0 0;
+}
+
+.today-card__link {
+  margin-left: auto;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.journey {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.journey__day {
+  display: grid;
+  place-items: center;
+}
+
+.journey__dot {
+  width: 100%;
+  max-width: 26px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  border: 1.5px dashed var(--border-strong);
+}
+
+.journey__dot--felt {
+  border: 0;
+  background: color-mix(in srgb, var(--mood) 35%, var(--surface));
+}
+
+.polaroids {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 14px;
+}
+
+.polaroids li:nth-child(odd) .polaroid {
+  rotate: -1.2deg;
+}
+
+.polaroids li:nth-child(even) .polaroid {
+  rotate: 1deg;
+}
+
+.polaroid {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  height: 100%;
+  padding: 14px 12px 12px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.08);
+  color: var(--text);
+  text-decoration: none;
+  transition: rotate 150ms ease, translate 150ms ease;
+}
+
+.polaroid:hover {
+  rotate: 0deg !important;
+  translate: 0 -2px;
+}
+
+.polaroid__tape {
+  position: absolute;
+  top: -7px;
+  left: 30%;
+  width: 40%;
+  height: 14px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--mood) 55%, transparent);
+}
+
+.polaroid__date {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.polaroid__title {
+  font-weight: 650;
+}
+
+.polaroid__excerpt {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- Welcome ---------- */
+
+.welcome {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--sea);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+/* The empty island, dimmed, behind the first-visit story. */
+.welcome__scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.welcome__scene canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  filter: brightness(0.75) saturate(0.9);
+}
+
+.welcome__card {
+  position: relative;
+  width: min(100%, 640px);
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+  padding: 32px 28px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 4px solid var(--panel-edge);
+  border-radius: 16px;
+  box-shadow: 0 6px 0 var(--panel-shadow);
+}
+
+.welcome__skip {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: var(--ink-soft);
+}
+
+.welcome__eyebrow {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.welcome__story {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.5;
+  min-height: 4.5em;
+}
+
+.welcome__form {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+
+.welcome__form .field__label {
+  color: var(--ink);
+}
+
+.welcome__form .input {
+  background: #fffaf0;
+  color: var(--ink);
+}
+
+.welcome__title {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.welcome__intro {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.companion-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.companion-card {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  text-align: center;
+  border-radius: 12px;
+  border: 3px solid #e3cfae;
+  background: #fffaf0;
+  cursor: pointer;
+}
+
+.companion-card:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.companion-card--on {
+  border-color: var(--leaf);
+  background: var(--leaf-soft);
+}
+
+.companion-card__sprite {
+  width: 80px;
+  height: 80px;
+  image-rendering: pixelated;
+}
+
+.companion-card--on .companion-card__sprite {
+  animation: hop 0.6s ease-in-out;
+}
+
+.companion-card__name {
+  font-weight: 750;
+}
+
+.companion-card__blurb {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+/* ---------- Support sheet ---------- */
+
+.support-sheet {
+  width: min(92vw, 520px);
+  padding: 24px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.support-sheet::backdrop {
+  background: var(--scrim);
+}
+
+.support-sheet__title {
+  margin-top: 0;
+  font-size: 1.25rem;
+}
+
+.support-sheet__list {
+  display: grid;
+  gap: 10px;
+  padding-left: 1.2em;
+}
+
+.support-sheet__contact {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+
+.support-sheet__label {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.support-sheet__value {
+  margin: 2px 0 0;
+  font-weight: 650;
+}
+
+.support-sheet__hint {
+  color: var(--text-muted);
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 760px) {
+  .today-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dialogue {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .dialogue__portrait {
+    width: 60px;
+    height: 60px;
+    align-self: start;
+  }
+
+  .dialogue__portrait img {
+    width: 52px;
+    height: 52px;
+  }
+
+  .dialogue__choices {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dialogue__text {
+    font-size: 1rem;
+  }
+
+  .hud-profile {
+    min-width: 0;
+  }
+
+  .hud-profile__avatar {
+    display: none;
+  }
+
+  .hud-profile__day,
+  .hud-profile__sub {
+    white-space: nowrap;
+  }
+
+  .hud-quests-toggle {
+    display: block;
+  }
+
+  .hud-quests {
+    display: none;
+    max-width: min(240px, calc(100vw - 64px));
+  }
+
+  /* Opens as a dropdown under the star so the date and gear stay put. */
+  .hud__right {
+    position: relative;
+  }
+
+  .hud-quests--open {
+    display: block;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    width: max-content;
+    margin-top: 8px;
+  }
+
+  .hud-card {
+    padding: 6px 8px;
+  }
+
+  .companion-pick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .companion-card {
+    grid-template-columns: auto 1fr;
+    justify-items: start;
+    text-align: left;
+    column-gap: 12px;
+  }
+
+  .companion-card__sprite {
+    grid-row: span 2;
+    width: 56px;
+    height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island__map,
+  .island__sprite {
+    transition: none;
+  }
+
+  .island__sprite--buddy,
+  .island__glow,
+  .dialogue__portrait--happy img,
+  .companion-card--on .companion-card__sprite,
+  .dialogue__skip,
+  .celebration__toast {
+    animation: none;
+  }
+
+  .celebration__piece {
+    display: none;
+  }
+
+  .polaroid {
+    transition: none;
+  }
+
+  .polaroids li .polaroid {
+    rotate: 0deg;
+  }
+}

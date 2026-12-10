@@ -8,6 +8,9 @@ import { db } from './db/index.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import authRouter from './routes/auth.js';
 import calendarRouter from './routes/calendar.js';
+import checkinsRouter from './routes/checkins.js';
+import homeRouter from './routes/home.js';
+import progressRouter from './routes/progress.js';
 import lettersRouter from './routes/letters.js';
 import entriesRouter from './routes/entries.js';
 import exportRouter from './routes/export.js';
@@ -44,6 +47,9 @@ export function createApp() {
   app.use('/letters', lettersRouter);
   app.use('/settings', settingsRouter);
   app.use('/export', exportRouter);
+  app.use('/checkins', checkinsRouter);
+  app.use('/progress', progressRouter);
+  app.use('/home', homeRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

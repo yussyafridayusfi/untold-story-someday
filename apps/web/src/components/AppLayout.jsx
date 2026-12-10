@@ -3,13 +3,14 @@ import { NavLink, Outlet, useLocation, useOutletContext } from 'react-router';
 import { useLogout } from '../features/auth/useAuth.js';
 import { useIdleSignOut } from '../features/auth/useIdleSignOut.js';
 
+// Named after the places on the island.
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', end: true },
-  { to: '/calendar', label: 'Calendar Notes' },
-  { to: '/moods', label: 'Master Mood Category' },
-  { to: '/journal', label: 'My Daily Journal' },
-  { to: '/letters', label: 'Letter to My Future' },
-  { to: '/settings', label: 'Settings' },
+  { to: '/', label: 'My little world', icon: '🏡', end: true },
+  { to: '/journal', label: 'Memory collection', icon: '📖' },
+  { to: '/calendar', label: 'Memory garden', icon: '🌷' },
+  { to: '/moods', label: 'My emotions', icon: '🎨' },
+  { to: '/letters', label: 'Time capsule', icon: '💌' },
+  { to: '/settings', label: 'Settings', icon: '⚙️' },
 ];
 
 function MenuIcon() {
@@ -90,7 +91,9 @@ export function AppLayout() {
             {NAV_ITEMS.map((item) => (
               <li key={item.to}>
                 <NavLink to={item.to} end={item.end} className="nav__link">
-                  <span className="nav__dot" aria-hidden="true" />
+                  <span className="nav__icon" aria-hidden="true">
+                    {item.icon}
+                  </span>
                   {item.label}
                 </NavLink>
               </li>
@@ -113,7 +116,7 @@ export function AppLayout() {
         </div>
       </aside>
 
-      <main id="main" className="main" tabIndex={-1}>
+      <main id="main" className={location.pathname === '/' ? 'main main--island' : 'main'} tabIndex={-1}>
         <IdleWarning secondsLeft={secondsLeft} onStay={staySignedIn} />
         <Outlet context={me} />
       </main>
