@@ -189,7 +189,7 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 | PATCH | `/entries/:id` | any of the same fields; `tags` replaces the whole list |
 | DELETE | `/entries/:id` | 204 |
 | GET | `/tags` | tags in use, with `entryCount` |
-| GET | `/calendar?month=YYYY-MM` | one query: the days of that month that have entries or letters due, as `{ date, entryCount, entries: [{ id, title, excerpt, mood, moodIntensity }], letterCount }`. Letters are placed on days in the user's time zone; drafts are left out |
+| GET | `/calendar?month=YYYY-MM` | one query: the days of that month that have entries, check-ins or letters due, as `{ date, entryCount, entries: [{ id, title, excerpt, mood, moodIntensity }], checkinCount, checkins: [{ id, intensity, energyLevel, note, createdAt, mood }], latestMood, letterCount }`. `latestMood` is the mood of the day's latest check-in that named one, or `null`. Check-ins are on the user's own day (stamped when made); letters are placed on days in the user's time zone; drafts are left out |
 | GET | `/letters` | your letters without bodies, each with `phase`, `lockAt`, `canEdit`, `canSchedule`, `canCancel`, `canDelete`, `sealed` |
 | GET | `/letters/:id` | one letter; `body` is `null` while it is sealed |
 | POST | `/letters` | `{ subject?, body?, recipientEmail?, deliverAt? }` → 201 draft |
@@ -221,7 +221,8 @@ Errors are JSON: `{ error }`, plus `issues: [{ path, message }]` for validation 
 6. **Story-house foundation** (done): check-ins, gentle daily quests, achievements that grow the island, the `/home` story aggregate, companion and personal settings, letters that unlock in the app without an email, export format 2, and the CC0 pixel tiles
 7. **The island** (done): "My little world", a walkable pixel island (tap, click, arrow keys/WASD or an on-screen D-pad) where each building opens a page; a companion picked at the first visit who asks how you are in a scripted dialogue and records a check-in; a HUD with the year's progress, today's mood and optional quests; gentle celebrations that light up the island
 8. **The study** (done): the **Memory collection** as a scrapbook of tilted cards with mood-coloured tape, filtered by mood chips; an editor with a pinned question card ("Show another", "Write freely"), an emoji mood grid, an energy battery and a save pill; it opens from the companion with its question, mood or the person's own words, and the first save gets the companion's "I'll keep this safe."
-9. **The garden** (next): the Memory garden calendar, where written days grow flowers and check-in days show a seed
+9. **The garden** (done): the **Memory garden** calendar. A day with memories grows a flower in its dominant mood's colour, bigger with more memories (up to 3); a day with only check-ins shows a seed; an empty day is plain soil. The garden-plot card lists the day's memories and check-ins, offers "Find support" on a heavy day, and "Plant a memory for this day". The summary reads "Your garden bloomed on 9 days this month."
+10. **The paint shed** (next): My emotions
 
 
 ## Not built yet

@@ -1,15 +1,15 @@
-/* Phase 3: Calendar Notes. Days are tinted by the strongest mood written that day; the dot motif
-   from the nav marks moods (filled) and letters due (hollow ring). */
+/* Phase 9: the Memory garden. Every day is a strip of soil. A day with memories grows a flower in its
+   dominant mood's colour (bigger with more memories, capped); a day with only check-ins holds a seed.
+   Empty days stay plain soil: nothing about them says "missed". Letters due keep the hollow ring. */
 
 .page--calendar {
   max-width: 1120px;
-}
-
-.calendar-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
+  /* Garden colours mix into the theme's surface, so they work in light and dark. */
+  --soil: color-mix(in srgb, #8a6440 26%, var(--surface));
+  --soil-edge: color-mix(in srgb, #8a6440 44%, var(--surface));
+  --leaf: color-mix(in srgb, #5e8f5a 85%, var(--text));
+  --plain-petal: color-mix(in srgb, #f1e2b8 80%, var(--surface));
+  --heart: #e9b949;
 }
 
 .calendar-layout {
@@ -82,8 +82,9 @@
   flex-direction: column;
   justify-content: space-between;
   width: 100%;
-  min-height: 76px;
-  padding: 8px;
+  min-height: 84px;
+  padding: 8px 8px 0;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -96,9 +97,40 @@
   border-color: var(--border-strong);
 }
 
-.day--written {
-  background: color-mix(in srgb, var(--mood, var(--surface-2)) 16%, var(--surface));
-  border-color: color-mix(in srgb, var(--mood, var(--border-strong)) 35%, var(--border));
+/* A faint wash of the flower's mood behind a day that bloomed. */
+.day--flower {
+  background: color-mix(in srgb, var(--mood, var(--plain-petal)) 12%, var(--surface));
+}
+
+/* Every day gets the same strip of soil; plants sit on it. */
+.day__plot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 40px;
+  margin: 0 -8px;
+}
+
+.day__plot::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 9px;
+  background: var(--soil);
+  border-top: 1px solid var(--soil-edge);
+}
+
+.day__plot .plant {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 3px;
+}
+
+.day__letter {
+  position: absolute;
+  top: 8px;
+  right: 8px;
 }
 
 .day--future .day__number {
@@ -127,35 +159,84 @@
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-.day__marks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  min-height: 10px;
-}
+/* ---------- Plants ---------- */
 
-.day__more {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  line-height: 1;
-}
-
-.mood-dot {
+.plant {
   flex: none;
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--mood);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mood) 70%, var(--text));
+  display: block;
+  width: 22px;
+  height: 22px;
+  overflow: visible;
 }
 
-.mood-dot--none {
-  background: var(--text-muted);
-  box-shadow: none;
-  width: 6px;
-  height: 6px;
+.plant--bloom-2 {
+  width: 28px;
+  height: 28px;
+}
+
+.plant--bloom-3 {
+  width: 34px;
+  height: 34px;
+}
+
+.plant--seed {
+  width: 26px;
+  height: 26px;
+}
+
+.plant__stem {
+  fill: none;
+  stroke: var(--leaf);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.plant__leaf {
+  fill: var(--leaf);
+}
+
+.plant__petals circle {
+  fill: var(--petal, var(--plain-petal));
+  stroke: color-mix(in srgb, var(--petal, var(--plain-petal)) 60%, var(--text));
+  stroke-width: 1;
+}
+
+.plant__heart {
+  fill: var(--heart);
+  stroke: color-mix(in srgb, var(--heart) 60%, var(--text));
+  stroke-width: 1;
+}
+
+.plant__seed {
+  fill: color-mix(in srgb, var(--petal, #8a6440) 55%, #6b4a2c);
+  stroke: color-mix(in srgb, #6b4a2c 70%, var(--text));
+  stroke-width: 1;
+}
+
+.plant--large {
+  width: 64px;
+  height: 64px;
+}
+
+.plant--legend {
+  width: 18px;
+  height: 18px;
+}
+
+/* A flower opens gently the first time it's drawn; still under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .day__plot .plant,
+  .plot__bed .plant {
+    transform-origin: 50% 100%;
+    animation: plant-grow 320ms ease-out both;
+  }
+
+  @keyframes plant-grow {
+    from {
+      transform: scale(0.6);
+      opacity: 0;
+    }
+  }
 }
 
 .letter-ring {
@@ -184,7 +265,7 @@
   gap: 6px;
 }
 
-/* ---------- Day panel ---------- */
+/* ---------- Day panel: a garden-plot card ---------- */
 
 .day-panel {
   position: sticky;
@@ -200,11 +281,113 @@
 .day-panel__title {
   font-size: 1.15rem;
   font-weight: 650;
-  margin-top: -10px;
 }
 
-.day-panel__hint,
-.day-panel__empty {
+.plot {
+  overflow: hidden;
+  padding-top: 0;
+}
+
+/* The plot's own bed of soil across the top of the card, with the day's plant in it. */
+.plot__bed {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 84px;
+  margin: 0 -18px;
+  background: color-mix(in srgb, var(--leaf) 8%, var(--surface));
+}
+
+.plot__bed::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 18px;
+  background: var(--soil);
+  border-top: 1px solid var(--soil-edge);
+}
+
+.plot__bed .plant {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 8px;
+}
+
+.plot__heading {
+  display: grid;
+  gap: 4px;
+}
+
+.plot__heading .page__eyebrow {
+  margin: 0;
+}
+
+.plot__line {
+  color: var(--text-muted);
+}
+
+.plot__section {
+  display: grid;
+  gap: 8px;
+}
+
+.plot__label {
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.plot__checkins {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.plot-checkin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.plot-checkin__time {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.plot-checkin__words {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.plot-checkin__note {
+  flex-basis: 100%;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.plot__support {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--info-soft);
+  color: var(--info-text);
+  font-size: 0.95rem;
+}
+
+.day-panel__hint {
+  padding-top: 18px;
   color: var(--text-muted);
 }
 
@@ -266,7 +449,7 @@
   }
 }
 
-/* Phones: square-ish cells; the number and marks stack and center. */
+/* Phones: narrow cells; the number sits over a smaller plot and plants shrink. */
 @media (max-width: 600px) {
   .calendar {
     padding: 10px 8px;
@@ -284,11 +467,11 @@
   }
 
   .day {
-    min-height: 48px;
-    padding: 6px 2px;
+    min-height: 58px;
+    padding: 5px 2px 0;
     align-items: center;
     text-align: center;
-    gap: 4px;
+    gap: 2px;
   }
 
   .day--today .day__number {
@@ -297,18 +480,42 @@
     margin: -3px 0 0;
   }
 
-  .day__marks {
-    justify-content: center;
-    gap: 2px;
+  .day__plot {
+    height: 28px;
+    margin: 0 -2px;
+    width: calc(100% + 4px);
   }
 
-  .mood-dot,
-  .letter-ring {
+  .day__plot::after {
+    height: 6px;
+  }
+
+  .day__plot .plant {
+    margin-bottom: 2px;
+    width: 15px;
+    height: 15px;
+  }
+
+  .day__plot .plant--seed {
+    width: 18px;
+    height: 18px;
+  }
+
+  .day__plot .plant--bloom-2 {
+    width: 19px;
+    height: 19px;
+  }
+
+  .day__plot .plant--bloom-3 {
+    width: 23px;
+    height: 23px;
+  }
+
+  .day__letter {
+    top: 3px;
+    right: 3px;
     width: 7px;
     height: 7px;
-  }
-
-  .letter-ring {
     border-width: 1.5px;
   }
 }
