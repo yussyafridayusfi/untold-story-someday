@@ -210,6 +210,37 @@ export const achievements = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.key] })],
 );
 
+// "Calls you may need": recordings the person added themselves, as Google Drive files. Only the
+// file id is kept; the app builds the play and preview addresses from it. At most 10 per person.
+export const userCalls = pgTable(
+  'user_calls',
+  {
+    id: id(),
+    userId: ownerId(),
+    title: text('title').notNull(),
+    callerName: text('caller_name').notNull(),
+    driveFileId: text('drive_file_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('user_calls_user_id_idx').on(t.userId),
+    check('user_calls_title_length', sql`char_length(${t.title}) BETWEEN 1 AND 60`),
+    check('user_calls_caller_name_length', sql`char_length(${t.callerName}) BETWEEN 1 AND 30`),
+  ],
+);
+
+// Which treasure chests the person has opened. call_key is a ready-made call's key, or user:<id> for
+// one of their own. Cleared all at once by "Reset treasures".
+export const callOpenings = pgTable(
+  'call_openings',
+  {
+    userId: ownerId(),
+    callKey: text('call_key').notNull(),
+    openedAt: timestamp('opened_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.callKey] })],
+);
+
 // Relations (for drizzle's relational query API).
 
 export const usersRelations = relations(users, ({ one, many }) => ({

@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router';
 import { AppLayout } from './components/AppLayout.jsx';
 import { PublicOnly, RequireAuth } from './components/AuthGates.jsx';
 import { CalendarPage } from './pages/CalendarPage.jsx';
+import { CallsPage } from './pages/CallsPage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { EntryEditorPage } from './pages/EntryEditorPage.jsx';
 import { JournalPage } from './pages/JournalPage.jsx';
@@ -40,6 +41,7 @@ export const router = createBrowserRouter([
           { path: 'journal/:entryId', element: <EntryEditorPage /> },
           { path: 'letters', element: <LettersPage /> },
           { path: 'letters/:letterId', element: <LetterEditorPage /> },
+          { path: 'calls', element: <CallsPage /> },
           { path: 'settings', element: <SettingsPage /> },
         ],
       },

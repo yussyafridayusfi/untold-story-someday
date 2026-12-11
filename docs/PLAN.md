@@ -22,7 +22,7 @@ The work is split into phases. **After each phase, stop so the owner can check i
 | 12 | Settings: appearance, companion, support, your collection | done |
 | 13 | Letters by email, and free deployment | done |
 | 14 | A slimmer, island-themed menu | done |
-| 15 | Calls you may need: treasure chests with voice messages | **next** |
+| 15 | Calls you may need: treasure chests with voice messages | done |
 
 Notes for each finished phase are in `docs/implementation-timeline/`.
 
@@ -155,7 +155,7 @@ A page of treasure chests. Each holds a short voice message, as if a kind strang
    - Listed in `apps/web/src/features/calls/calls.js` as `{ key, title, caller, topic, src }`. Examples:
      - "When you can't sleep", from "A stranger who stays up late";
      - "When you feel like a burden".
-   - `src` is either a file in `apps/web/public/audio/calls/` or a Google Drive link. The owner will provide the links later; until then, use clearly marked placeholders.
+   - ~~`src` is either a file in `apps/web/public/audio/calls/` or a Google Drive link.~~ Changed while building: the owner gives one shared Drive folder (`CALLS_DRIVE_FOLDER`), and each answered chest plays a random recording from it. The folder must open for anyone with the link and hold at least one recording (`npm run calls:check -w apps/api`).
    - **Recording tips:** mp3, mono, 64–96 kbps, 1–4 minutes, calm room, about −16 LUFS.
 2. **Your own calls:**
    - The person adds a title, a caller name ("Mum", "Future me") and a Google Drive share link.

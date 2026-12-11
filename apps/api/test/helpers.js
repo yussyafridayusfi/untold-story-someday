@@ -14,12 +14,23 @@ export const PASSWORD = 'Quiet-Harbor-42';
 
 let ready;
 
+// Stand-ins for the Google Drive lookups (calls), so no test reaches Google. A file id starting with
+// "broken" won't open; one starting with "offline" means Drive didn't answer.
+export const TEST_RECORDINGS = [
+  { id: '1SleepAbCdEfGhIjKlMnOpQrStUv', name: 'cant-sleep.mp3' },
+  { id: '1HelloAbCdEfGhIjKlMnOpQrStUv', name: 'hello there.m4a' },
+];
+const driveStandIns = {
+  folderAudio: async () => ({ status: 'ready', files: TEST_RECORDINGS }),
+  checkFile: async (id) => (id.startsWith('broken') ? 'unavailable' : id.startsWith('offline') ? 'unknown' : 'ok'),
+};
+
 /**
  * Start the app on a free port now, and clean up after the file's tests. Requests wait for `ready`,
  * so it doesn't matter which before() hook runs first. `options` go to createApp.
  */
 export function useTestServer(options) {
-  const server = createApp(options).listen(0);
+  const server = createApp({ ...driveStandIns, ...options }).listen(0);
   ready = new Promise((resolve) => {
     server.once('listening', () => resolve(`http://127.0.0.1:${server.address().port}`));
   });

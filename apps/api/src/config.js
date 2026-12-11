@@ -36,6 +36,9 @@ const EnvSchema = z
       (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
       z.string().trim().min(32, 'CRON_SECRET must be at least 32 characters').optional(),
     ),
+    // The shared Google Drive folder the ready-made "Calls you may need" recordings come from (its
+    // link or id). It must be shared as "Anyone with the link"; npm run calls:check -w apps/api checks it.
+    CALLS_DRIVE_FOLDER: z.string().trim().min(1).default('https://drive.google.com/drive/folders/1WxzJQ7WijA-gVP_t3kIE0bULrsTgnD1L'),
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.JWT_SECRET !== EXAMPLE_SECRET, {
     message: 'JWT_SECRET is still the example value; generate a real one for production',

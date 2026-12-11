@@ -144,6 +144,8 @@ describe('export', () => {
     await carol.post('/entries', { entryDate: '2026-12-02', content: 'No mood today.' });
     const draft = (await carol.post('/letters', { subject: 'Later', body: 'Dear me', recipientEmail: carol.email })).json;
     await carol.post(`/letters/${draft.id}/schedule`, { deliverAt: new Date(Date.now() + 3600_000).toISOString() });
+    await carol.post('/calls', { title: 'From Mum', callerName: 'Mum', driveLink: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view' });
+    await carol.post('/calls/open', { key: 'cant-sleep' });
     const other = await signedInClient();
     await other.post('/entries', { entryDate: '2026-12-01', content: 'Not carol at all' });
 
@@ -156,7 +158,7 @@ describe('export', () => {
     assert.equal(r.res.headers.get('cache-control'), 'no-store');
 
     const data = r.json;
-    assert.equal(data.format, 2);
+    assert.equal(data.format, 3);
     assert.ok(Array.isArray(data.checkins) && Array.isArray(data.quests) && Array.isArray(data.achievements));
     assert.equal(data.account.email, carol.email);
     assert.equal(data.settings.timezone, 'Asia/Jakarta');
@@ -170,6 +172,9 @@ describe('export', () => {
     assert.deepEqual(plain.tags, []);
     assert.equal(data.letters.length, 1);
     assert.equal(data.letters[0].body, 'Dear me', 'sealed letters are exported in full');
+    assert.equal(data.calls.length, 1);
+    assert.equal(data.calls[0].driveFileId, '1AbCdEfGhIjKlMnOpQrStUvWxYz012345');
+    assert.deepEqual(data.openedCalls.map((o) => o.key), ['cant-sleep']);
 
     const text = JSON.stringify(data);
     assert.equal(text.includes('Not carol at all'), false);

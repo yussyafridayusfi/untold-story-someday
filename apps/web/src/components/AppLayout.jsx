@@ -8,6 +8,7 @@ import { useIdleSignOut } from '../features/auth/useIdleSignOut.js';
 // island's buildings (walk there, or use the place buttons under the map), so they aren't listed here.
 const NAV_ITEMS = [
   { to: '/', label: 'My little world', icon: '🏡', end: true },
+  { to: '/calls', label: 'Calls you may need', icon: '☎️' },
   { to: '/settings', label: 'Settings', icon: '⚙️' },
 ];
 

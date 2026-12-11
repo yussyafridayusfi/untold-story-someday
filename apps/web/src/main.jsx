@@ -7,6 +7,7 @@ import './styles/journal.css';
 import './styles/calendar.css';
 import './styles/moods.css';
 import './styles/letters.css';
+import './styles/calls.css';
 import './styles/settings.css';
 import './styles/island.css';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';

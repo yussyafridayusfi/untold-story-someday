@@ -143,6 +143,7 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 | `npm run db:migrate` | Apply pending migrations in `apps/api/drizzle/` |
 | `npm run db:generate` | After editing `schema.js`: write a new migration (run `npx drizzle-kit generate --name=<name>` inside `apps/api` to name it) |
 | `npm run db:studio` | Browse the database in Drizzle Studio |
+| `npm run calls:check -w apps/api` | Check the Calls you may need Drive folder: it opens for anyone with the link, holds at least one recording, and each recording opens |
 | `npm test` | API integration tests (`apps/api/test/`), then the web unit tests. The API tests use the database in `DATABASE_URL`, create accounts under `@auth-test.invalid` and delete them afterwards. The web tests (Vitest, `apps/web/src/**/*.test.js`) cover the companion's dialogue rules and the island map, and need no server |
 | `npm run backup` | `bash scripts/backup.sh`: dump to `backups/` (see the script header for options and restore) |
 
@@ -200,6 +201,11 @@ Every path below lives under **`/api`**: `POST /auth/login` is `POST /api/auth/l
 | POST | `/letters/:id/open` | once its day has come (`due`, `sending`, `sent` or `failed`): records the first `openedAt` and returns the letter, with `writtenOn` and `writtenMood`; 409 before then |
 | POST | `/letters/:id/cancel` | a scheduled letter goes back to a draft |
 | DELETE | `/letters/:id` | 204; anything except a letter being sent |
+| GET | `/calls` | `{ calls, opened, limit, recordings }`: your own calls (`{ id, title, callerName, driveFileId, createdAt }`), the keys of chests you've opened, the limit (10), and the shared folder's recordings (`{ status: 'ready' \| 'empty' \| 'unreachable', files: [{ id, name }] }`) |
+| POST | `/calls` | `{ title, callerName, driveLink }` → 201. The link must be a Drive file link (`/file/d/<id>/…`, `open?id=`, `uc?id=`) that opens for anyone (checked with Drive first: 400 on `driveLink` if it won't open, 503 if Drive didn't answer); only the id is saved. 409 past 10 |
+| DELETE | `/calls/:id` | 204; also forgets that its chest was opened |
+| POST | `/calls/open` | `{ key }`: a ready-made key or `user:<id>` (404 for someone else's). Opening twice changes nothing |
+| POST | `/calls/reset` | 204; every chest closes again, the calls stay |
 | POST | `/internal/letters/deliver` | for the scheduler, not people: needs `Authorization: Bearer <CRON_SECRET>`, and anything else (or no `CRON_SECRET` set) is a 404. Emails up to 20 due letters → `{ sent, retried, failed }` |
 
 Tags are stored lowercased without a leading `#` (at most 10 per entry, 30 characters each). An archived mood stays on entries that already have it but can't be newly picked. Search (`q`) matches title or text, case-insensitive, with `%` and `_` taken literally.
@@ -207,6 +213,8 @@ Tags are stored lowercased without a leading `#` (at most 10 per entry, 30 chara
 A letter's `phase` is one of `draft`, `scheduled` (still editable), `sealed` (inside the last 24 hours; body hidden), `due` (the date has passed, so it opens in the app, read-only, and waits for the next email run if it has a recipient), `sending`, `sent` or `failed`. The last three only describe the email copy: the letter opens in the app in all of them, and the email error is never sent to the client.
 
 **Letter emails** (`apps/api/src/lib/letterDelivery.js`): each run first puts letters left in `sending` for over 15 minutes back in the queue (a run that died), then claims up to 20 due letters with a recipient in one `UPDATE … FOR UPDATE SKIP LOCKED`, so two runs never send the same letter. Each is emailed ("A letter from you, written on Friday, 11 December 2026", the letter, and a link to it in the app). Success sets `sent` and `sent_at`; a failure saves `last_error` and tries again on the next run, up to 5 tries, then stops at `failed`. Only counts are logged, never letter text or addresses. In the app, "Email it to me" is on for new letters once the account's email is confirmed (the address from Settings → "Send letters to"); with an unconfirmed email it is off, with a hint to confirm it. Any other address can be typed in.
+
+**Calls you may need** (`apps/api/src/lib/drive.js`): the ready-made chests play a random recording from one Google Drive folder, `CALLS_DRIVE_FOLDER` (the shared `untold-audio-call` folder by default). Share the folder as "Anyone with the link" and put the audio files (mp3, m4a, aac, wav, ogg, opus, webm or flac) directly in it. A file whose name starts with a chest's key (`cant-sleep`, `a-burden`, `too-much`, `proud-of-you`, for example `cant-sleep-2.mp3`) plays only from that chest; any other file can come from any chest. The API reads the folder through Drive's public folder view (no API key) and remembers it for 10 minutes (1 minute after a problem). With no recordings, the chests say "Still being recorded". Check the folder with `npm run calls:check -w apps/api`: it fails unless the folder opens and holds at least one recording, then checks each file opens.
 
 To try it locally: set `CRON_SECRET` in `.env` (32+ characters), restart the API, seal a letter a few minutes ahead, wait, then run `curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:4000/api/internal/letters/deliver`. With `SMTP_HOST` empty, the email is printed in the API terminal. `deliverAt` is an ISO time with an offset; the web app reads and writes it in the time zone from the user's settings.
 
@@ -252,6 +260,7 @@ New → Web Service → this repository, runtime Node, free instance type.
 | `SMTP_USER` / `SMTP_PASS` | your Brevo SMTP login / SMTP key |
 | `MAIL_FROM` | `untold story, someday <you@your-verified-sender>` |
 | `CRON_SECRET` | another long random string (same command as `JWT_SECRET`) |
+| `CALLS_DRIVE_FOLDER` | optional: the Drive folder link for the ready-made calls (defaults to the shared `untold-audio-call` folder). Run `npm run calls:check -w apps/api` before deploying |
 
 Leave `VITE_API_URL` and `WEB_ORIGIN` unset: the app then calls its own address. `TRUST_PROXY` defaults to `1` in production, which suits Render. Production refuses to start without `SMTP_HOST` or `CRON_SECRET`, or with the example `JWT_SECRET`.
 
@@ -289,10 +298,10 @@ A call that hits a sleeping server may time out while it wakes up. That's fine: 
 12. **Settings** (done): theme plus an accent colour (sage, lavender, peach, sky, rose) that recolours buttons, highlights and your shirt on the island, in light and dark; your companion's kind and name, and switches for its greeting, the daily quests and celebrations; an optional person you trust, shown in "Find support" (`/settings#support` lands there); and **Your collection**, every achievement as a badge with what it added to the island. Ones not found yet are soft dashed outlines with a gentle hint, with no locks or percentages
 13. **Letters by email, and free deployment** (done): "Email it to me" on letters (on by default once your email is confirmed); a delivery job that a free scheduler calls every 15 minutes, which claims letters safely, retries failures up to 5 times and recovers stuck sends; "Sent to your email" or "Couldn't email it, but it's here" in the Time capsule, and the letter opens on its day either way. The API moved under `/api` and serves the built web app in production, so one free Render service hosts both (see **Deploy**)
 14. **A slimmer, island-themed menu** (done): the menu is a parchment signpost in the island's wood-and-paper palette with pixel-font labels and a small pixel arrow on the page you're on, and lists only **My little world** and **Settings**. Memory collection, Memory garden, My emotions and Time capsule are reached through their buildings on the island (or the place buttons under the map); the study now also offers "Look through my memories". Every page but the island starts with "← Back to my little world"
-15. **Calls you may need** (next)
+15. **Calls you may need** (done): ☎️ in the menu opens a field of pixel treasure chests. Opening one lifts the lid (with a few sparkles), then a phone-style card says "{caller} is calling…" with Answer and Not now; nothing plays until Answer. The call has a timer, pause/play and a progress bar, and falls back to Drive's own player if ours can't play the file. Ready-made chests play a random recording from the shared Drive folder; people can add up to 10 calls of their own from a Drive link, which is checked before it's saved. Opened chests stay open until "Reset treasures". The page says these are recordings, not a live line, and "Find support" is always there
 
 
 ## Not built yet
 
-- **Phase 15**: "Calls you may need" (treasure chests with voice messages), which also adds its item to the menu.
+- Calls: a phone booth on the island, and transcripts for people who can't listen right now. The Drive folder is read from Drive's public folder page, which Google could change; `npm run calls:check` shows when it stops working.
 - Letter emails are sent to whatever address is on the letter. Only the account's own address is checked (by the confirmation link); another address isn't asked to confirm first.

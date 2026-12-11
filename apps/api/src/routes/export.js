@@ -3,6 +3,7 @@ import { asc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import {
   achievements,
+  callOpenings,
   entryTags,
   journalEntries,
   letters,
@@ -11,6 +12,7 @@ import {
   questCompletions,
   settings,
   tags,
+  userCalls,
   users,
 } from '../db/schema.js';
 import { publicSettingsColumns } from '../db/seed.js';
@@ -21,7 +23,8 @@ router.use(requireAuth);
 
 // Bump when the shape of the file changes, so an importer can tell versions apart.
 // 2: settings carry the companion and personal touches; adds checkins, quests and achievements.
-const EXPORT_FORMAT = 2;
+// 3: adds calls (your own recordings, as Google Drive file ids) and openedCalls.
+const EXPORT_FORMAT = 3;
 
 /**
  * Everything the account owns, as one JSON file. Sealed letters are included in full: this is the
@@ -120,6 +123,24 @@ router.get('/', async (req, res) => {
       .where(eq(achievements.userId, userId))
       .orderBy(asc(achievements.earnedAt));
 
+    const callRows = await tx
+      .select({
+        id: userCalls.id,
+        title: userCalls.title,
+        callerName: userCalls.callerName,
+        driveFileId: userCalls.driveFileId,
+        createdAt: userCalls.createdAt,
+      })
+      .from(userCalls)
+      .where(eq(userCalls.userId, userId))
+      .orderBy(asc(userCalls.createdAt));
+
+    const openingRows = await tx
+      .select({ key: callOpenings.callKey, openedAt: callOpenings.openedAt })
+      .from(callOpenings)
+      .where(eq(callOpenings.userId, userId))
+      .orderBy(asc(callOpenings.openedAt));
+
     return {
       account,
       settings: userSettings,
@@ -129,6 +150,8 @@ router.get('/', async (req, res) => {
       checkins: checkinRows,
       quests: questRows,
       achievements: achievementRows,
+      calls: callRows,
+      openedCalls: openingRows,
     };
   });
 
