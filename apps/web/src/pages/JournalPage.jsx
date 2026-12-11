@@ -5,6 +5,7 @@ import { SectionError, SectionLoading } from '../components/QueryStatus.jsx';
 import { useEntryList, useTags } from '../features/entries/useEntries.js';
 import { useMoods } from '../features/moods/useMoods.js';
 import { formatEntryDate } from '../lib/dates.js';
+import { RoomHeader } from '../components/RoomHeader.jsx';
 
 const FILTER_KEYS = ['q', 'moodId', 'tag', 'from', 'to'];
 const PAGE_SIZE = 20;
@@ -197,6 +198,7 @@ export function JournalPage() {
 
   return (
     <section className="page">
+      <RoomHeader place="study" />
       <header className="page__header page__header--row">
         <div>
           <h1 className="page__title">Memory collection</h1>

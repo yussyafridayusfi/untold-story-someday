@@ -92,6 +92,10 @@ const PLACE_LINES = {
       ? "The tower! One of the letters is glowing. It's ready to be opened."
       : 'The tower keeps letters for future you. They wait here until their day comes.',
   ],
+  phone: () => [
+    'The phone booth. Some voices are waiting in here for the days you need them.',
+    "If today is a lot, there's a call in here that might help. No need to say anything back.",
+  ],
   home: () => ["Home sweet home. Want to tell me how you're doing?", 'Our little house. Shall we have a chat?'],
 };
 
@@ -100,6 +104,7 @@ const PLACE_GO = {
   garden: { label: 'Walk through the garden', action: { type: 'go', to: '/calendar' } },
   paint: { label: 'Go in', action: { type: 'go', to: '/moods' } },
   attic: { label: 'Climb the tower', action: { type: 'go', to: '/letters' } },
+  phone: { label: 'Step inside', action: { type: 'go', to: '/calls' } },
 };
 
 // The study is also the way into the whole Memory collection, now that the menu doesn't list it.

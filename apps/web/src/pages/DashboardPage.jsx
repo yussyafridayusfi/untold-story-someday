@@ -170,14 +170,13 @@ function IslandScene({ user, settings, home, moods }) {
       <h1 className="visually-hidden">My little world</h1>
       <Island
         decorations={home.decorations}
-        accent={settings.accent}
+        persona={user.persona}
         companionKind={companion.kind}
         onArrive={onArrive}
         walkRequest={walkRequest}
       >
         <Hud
           user={user}
-          accent={settings.accent}
           home={home}
           timeOfDay={tod}
           timeZone={settings.timezone}

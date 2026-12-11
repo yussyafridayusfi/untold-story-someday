@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router';
 import { MoodChip } from '../components/MoodChip.jsx';
 import { SectionError } from '../components/QueryStatus.jsx';
+import { RoomHeader } from '../components/RoomHeader.jsx';
 import { SupportSheet } from '../components/SupportSheet.jsx';
 import { gardenDayLabel, gardenSummary, isHeavyDay, plantFor } from '../features/calendar/garden.js';
 import { useCalendarMonth } from '../features/calendar/useCalendar.js';
@@ -243,6 +244,7 @@ export function CalendarPage() {
 
   return (
     <section className="page page--calendar">
+      <RoomHeader place="garden" />
       <header className="page__header">
         <h1 className="page__title">Memory garden</h1>
         <p className="page__intro">

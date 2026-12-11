@@ -2,18 +2,20 @@
 // Tiny Town tiles (dark outline, soft flat colours). Each row is 16 characters; '.' is transparent.
 // They are drawn to canvases once and used as data URLs, so they scale crisply like the tiles.
 
+import { personaOf } from '../profile/personas.js';
+
 const OUTLINE = '#3b2a2a';
 
 const PERSON = {
   k: OUTLINE,
-  h: '#6b4430', // hair
-  H: '#8a5a3c', // hair highlight
-  s: '#f5cfa6', // skin
-  S: '#dca77f', // skin shade
+  h: 'hair', // these five are filled in from the chosen persona at draw time
+  H: 'hair-highlight',
+  s: 'skin',
+  S: 'skin-shade',
   e: '#2b1d1d', // eyes
   r: '#f0a0a0', // blush
-  c: 'var(--shirt)', // replaced at draw time with the accent colour
-  C: 'var(--shirt-shade)',
+  c: 'shirt',
+  C: 'shirt-shade',
   p: '#4d5d8c', // trousers
   b: '#3b2a2a', // shoes
   g: '#c8955a', // bag strap
@@ -177,29 +179,24 @@ export const SPRITES = {
   spirit: [{ rows: SPIRIT_IDLE, palette: SPIRIT }],
 };
 
-/** The shirt follows the person's accent colour. */
-export const SHIRT_COLOURS = {
-  sage: ['#6fb58f', '#4f8f6e'],
-  lavender: ['#9f8fdc', '#7a6bb8'],
-  peach: ['#f0a07a', '#cf7c58'],
-  sky: ['#6fa8dc', '#4f86b8'],
-  rose: ['#e58fa8', '#c06a85'],
-};
-
 const cache = new Map();
 
-/** Draw a sprite to a data URL (once per sprite, frame and accent). Mirrored for facing right. */
-export function spriteUrl(name, frame = 0, { accent = 'sage', mirror = false } = {}) {
-  const key = `${name}:${frame}:${accent}:${mirror}`;
+/** Draw a sprite to a data URL (once per sprite, frame and persona). Mirrored for facing right. */
+export function spriteUrl(name, frame = 0, { persona, mirror = false } = {}) {
+  const look = personaOf(persona);
+  const key = `${name}:${frame}:${look.key}:${mirror}`;
   if (cache.has(key)) return cache.get(key);
   const frames = SPRITES[name];
   const { rows, palette } = frames[frame % frames.length];
-  const [shirt, shirtShade] = SHIRT_COLOURS[accent] ?? SHIRT_COLOURS.sage;
-  const colours = { ...palette };
-  for (const [ch, value] of Object.entries(colours)) {
-    if (value === 'var(--shirt)') colours[ch] = shirt;
-    if (value === 'var(--shirt-shade)') colours[ch] = shirtShade;
-  }
+  const slots = {
+    hair: look.hair[0],
+    'hair-highlight': look.hair[1],
+    skin: look.skin[0],
+    'skin-shade': look.skin[1],
+    shirt: look.shirt[0],
+    'shirt-shade': look.shirt[1],
+  };
+  const colours = Object.fromEntries(Object.entries(palette).map(([ch, value]) => [ch, slots[value] ?? value]));
 
   const canvas = document.createElement('canvas');
   canvas.width = 16;

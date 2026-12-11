@@ -36,7 +36,14 @@ router.get('/', async (req, res) => {
 
   const data = await db.transaction(async (tx) => {
     const [account] = await tx
-      .select({ email: users.email, displayName: users.displayName, createdAt: users.createdAt })
+      .select({
+        email: users.email,
+        username: users.username,
+        displayName: users.displayName,
+        bio: users.bio,
+        persona: users.persona,
+        createdAt: users.createdAt,
+      })
       .from(users)
       .where(eq(users.id, userId));
 

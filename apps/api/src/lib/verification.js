@@ -13,7 +13,7 @@ const hashToken = (token) => createHash('sha256').update(token).digest('hex');
  * Only the token's hash is stored. Mail failures are logged, not thrown: the account still works,
  * and the person can ask for the link again from the reminder.
  */
-export async function sendVerificationEmail(executor, { id, email, displayName }) {
+export async function sendVerificationEmail(executor, { id, email, displayName }, { changed = false } = {}) {
   const token = randomBytes(32).toString('base64url');
   await executor
     .update(users)
@@ -31,7 +31,9 @@ export async function sendVerificationEmail(executor, { id, email, displayName }
       text: [
         `Hi ${displayName},`,
         '',
-        'Welcome to untold story, someday. Please confirm this is your email by opening this link:',
+        changed
+          ? 'You changed the email on your untold story, someday account. Please confirm this new address by opening this link:'
+          : 'Welcome to untold story, someday. Please confirm this is your email by opening this link:',
         '',
         link,
         '',

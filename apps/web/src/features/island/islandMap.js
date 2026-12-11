@@ -87,6 +87,18 @@ export const BUILDINGS = [
     stand: [25, 7],
     to: '/letters',
   },
+  {
+    key: 'phone',
+    x: 24,
+    y: 11,
+    tiles: [
+      [48, 49, 50],
+      [60, 63, 62],
+      [88, 90, 79],
+    ],
+    stand: [25, 14],
+    to: '/calls',
+  },
 ];
 
 // The fenced garden (the calendar). Its gate is an opening in the east fence.
@@ -98,6 +110,7 @@ export const PLACES = {
   paint: { label: 'The paint shed', page: 'My emotions' },
   attic: { label: 'The tower', page: 'Time capsule' },
   garden: { label: 'The garden', page: 'Memory garden' },
+  phone: { label: 'The phone booth', page: 'Calls you may need' },
 };
 
 export const START = [13, 10];
@@ -128,13 +141,16 @@ const PATHS = [
   [[20, 9], [20, 10]],
   [[23, 10], [25, 10]], // over the bridge
   [[25, 7], [25, 10]], // tower
+  [[25, 10], [27, 10]],
+  [[27, 10], [27, 14]],
+  [[25, 14], [27, 14]], // phone booth
 ];
 
 const TREES = [
   [T.pine, 2, 3], [T.tree, 1, 6], [T.pineOrange, 2, 8], [T.bush, 6, 3], [T.pine, 7, 5], [T.tree, 8, 3],
   [T.pineSmall, 9, 6], [T.treeOrange, 18, 2], [T.pine, 19, 4], [T.pineSmall, 18, 6], [T.tree, 13, 1],
   [T.bush, 17, 7], [T.pine, 19, 12], [T.tree, 9, 15], [T.pineSmallOrange, 10, 11], [T.bush, 19, 16],
-  [T.pine, 27, 3], [T.tree, 27, 9], [T.pineOrange, 24, 12], [T.pine, 27, 13], [T.bush, 25, 15],
+  [T.pine, 27, 3], [T.tree, 27, 9], [T.pineOrange, 23, 14], [T.pine, 28, 12], [T.bush, 25, 15],
   [T.pineSmall, 23, 6], [T.tree, 5, 2], [T.mushrooms, 8, 8], [T.pineSmall, 16, 11], [T.bush, 13, 15],
   [T.pine, 1, 10], [T.pineSmallOrange, 26, 1],
 ];

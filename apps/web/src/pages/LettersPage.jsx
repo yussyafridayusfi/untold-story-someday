@@ -5,6 +5,7 @@ import { defaultRecipient, emailLine, opensLine, sortShelves } from '../features
 import { LETTER_PRESETS, presetDraft } from '../features/letters/presets.js';
 import { useCreateLetter, useLetters } from '../features/letters/useLetters.js';
 import { formatDateTime, relativeTime } from '../lib/dates.js';
+import { RoomHeader } from '../components/RoomHeader.jsx';
 
 /** A short, plain status for a letter, from the rules the API returns. */
 export function letterStatus(letter, timeZone) {
@@ -119,6 +120,7 @@ export function LettersPage() {
 
   return (
     <section className="page page--capsule">
+      <RoomHeader place="attic" />
       <header className="page__header">
         <p className="page__eyebrow">The tower</p>
         <h1 className="page__title">Time capsule</h1>

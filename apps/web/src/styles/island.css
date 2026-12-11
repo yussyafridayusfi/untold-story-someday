@@ -1,8 +1,7 @@
 /*
-  The island: a pixel world with game-style panels. Panels use their own warm "parchment" palette in
-  both light and dark themes, like a game UI sitting on top of the world; text on them is always
-  the dark ink colour, so contrast doesn't depend on the theme. The palette (--panel, --ink...) is
-  in index.css, because the signpost menu uses it too.
+  The island: a pixel world with game-style panels in the warm "parchment" palette, like a game UI
+  sitting on top of the world. The palette (--panel, --ink...) is in index.css, because every room
+  of the app uses it too.
 */
 
 .main--island {
@@ -33,7 +32,8 @@
   top: 0;
   left: 0;
   transition: transform 170ms linear;
-  touch-action: manipulation;
+  /* Drag and pinch belong to the island here, not to the page. */
+  touch-action: none;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
@@ -88,6 +88,33 @@
   }
 }
 
+/* While a finger drags or pinches, and on the frame where the scale changes, the island moves
+   with no easing so it stays under the finger. */
+.island__frame--still .island__map,
+.island__frame--still .island__sprite {
+  transition: none;
+}
+
+.island__zoom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.island__zoom .pill-btn {
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  font-family: var(--font-pixel);
+}
+
+.pill-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .island__places {
   display: flex;
   flex-wrap: wrap;
@@ -110,7 +137,7 @@
   cursor: pointer;
 }
 
-.pill-btn:hover {
+.pill-btn:hover:not(:disabled) {
   background: var(--panel-2);
 }
 
@@ -155,6 +182,15 @@
 
 .hud__right {
   justify-items: end;
+  /* The quests open as a dropdown under the star, so the date and gear stay put. */
+  position: relative;
+}
+
+/* On wide screens the profile and mood sit side by side, so the HUD is one short strip. */
+.hud__left {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
 }
 
 .hud-card {
@@ -198,6 +234,19 @@
   display: grid;
   gap: 2px;
   flex: 1;
+  min-width: 0;
+}
+
+/* The bio, kept to one line so the HUD stays small over the island. */
+.hud-profile__bio {
+  margin: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--ink-soft);
 }
 
 .hud-profile__name,
@@ -282,18 +331,35 @@
   display: grid;
   place-items: center;
   min-width: 44px;
+  font: inherit;
   text-decoration: none;
+  cursor: pointer;
+}
+
+.hud-gear:hover:not(:disabled) {
+  background: var(--panel-2);
 }
 
 .hud-quests-toggle {
-  display: none;
+  min-width: 44px;
   font: inherit;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .hud-quests {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
   width: 230px;
+  max-width: min(240px, calc(100vw - 64px));
+  margin-top: 8px;
+}
+
+.hud-quests--open {
+  display: block;
 }
 
 .hud-quests ul {
@@ -353,8 +419,7 @@
 .island__dialogue {
   position: absolute;
   inset: auto 12px 12px;
-  /* The dialogue lays itself out by the room it has, not the window: the island is narrower than
-     the window whenever the sidebar is open. */
+  /* The dialogue lays itself out by the room it has, not the window. */
   container-type: inline-size;
   display: flex;
   justify-content: center;
@@ -1007,6 +1072,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .hud__left {
+    display: grid;
+  }
+
+  .hud-row {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
   .hud-profile {
     min-width: 0;
   }
@@ -1020,27 +1094,8 @@
     white-space: nowrap;
   }
 
-  .hud-quests-toggle {
-    display: block;
-  }
-
-  .hud-quests {
-    display: none;
-    max-width: min(240px, calc(100vw - 64px));
-  }
-
-  /* Opens as a dropdown under the star so the date and gear stay put. */
-  .hud__right {
-    position: relative;
-  }
-
   .hud-quests--open {
-    display: block;
-    position: absolute;
-    top: 100%;
-    right: 0;
     width: max-content;
-    margin-top: 8px;
   }
 
   .hud-card {

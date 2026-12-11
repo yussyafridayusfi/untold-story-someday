@@ -48,6 +48,11 @@ const changePasswordBody = z.object({
   newPassword: newPasswordSchema,
 });
 
+const changeEmailBody = z.object({
+  currentPassword: z.string({ error: 'Enter your current password' }).min(1, 'Enter your current password').max(1024),
+  email: emailSchema,
+});
+
 async function authPayload(user) {
   const [userSettings] = await db.select(publicSettingsColumns).from(settings).where(eq(settings.userId, user.id));
   // The client uses idleMinutes to sign out on its own once the cookie would have expired.
@@ -138,6 +143,59 @@ router.post(
 
     setSessionCookie(res, req.userId, sessionVersion);
     res.status(204).end();
+  },
+);
+
+/**
+ * Change the sign-in email. Needs the current password. The new address starts unverified and gets
+ * a fresh confirmation link; the account keeps working meanwhile, like after sign-up.
+ */
+router.post(
+  '/email',
+  passwordChangeLimiter,
+  requireAuth,
+  validate({ body: changeEmailBody }),
+  async (req, res) => {
+    const { currentPassword, email } = req.valid.body;
+
+    const user = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ email: users.email, passwordHash: users.passwordHash })
+        .from(users)
+        .where(eq(users.id, req.userId))
+        .for('update');
+      if (!row) throw unauthorized();
+
+      if (!(await verifyPassword(currentPassword, row.passwordHash))) {
+        throw new HttpError(400, 'Check the highlighted field', undefined, [
+          { path: 'currentPassword', message: 'That is not your current password' },
+        ]);
+      }
+      if (row.email === email) {
+        throw new HttpError(400, 'Check the highlighted field', undefined, [
+          { path: 'email', message: 'That is already your email' },
+        ]);
+      }
+
+      try {
+        const [updated] = await tx
+          .update(users)
+          .set({ email, emailVerifiedAt: null, emailVerifyTokenHash: null, emailVerifyExpiresAt: null })
+          .where(eq(users.id, req.userId))
+          .returning(publicUserColumns);
+        return updated;
+      } catch (err) {
+        if (isUniqueViolation(err, 'users_email_unique')) {
+          throw new HttpError(409, 'An account with this email already exists', undefined, [
+            { path: 'email', message: 'An account with this email already exists' },
+          ]);
+        }
+        throw err;
+      }
+    });
+
+    await sendVerificationEmail(db, user, { changed: true });
+    res.json(await authPayload(user));
   },
 );
 

@@ -7,6 +7,7 @@ import { callSteps, formatCallTime, treasureField } from '../features/calls/call
 import { parseDriveLink } from '../features/calls/drive.js';
 import { useAddCall, useCalls, useOpenCall, useRemoveCall, useResetCalls } from '../features/calls/useCalls.js';
 import { fieldErrors } from '../lib/api.js';
+import { RoomHeader } from '../components/RoomHeader.jsx';
 
 // How long the lid takes to lift before the call comes in (none under reduced motion).
 const LIFT_MS = 650;
@@ -391,6 +392,7 @@ export function CallsPage() {
 
   return (
     <section className="page page--calls">
+      <RoomHeader place="phone" />
       <header className="page__header">
         <p className="page__eyebrow">The treasure field</p>
         <h1 className="page__title">Calls you may need</h1>

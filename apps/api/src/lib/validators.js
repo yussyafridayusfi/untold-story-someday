@@ -50,6 +50,18 @@ export const displayNameSchema = z
   .min(1, 'Display name is required')
   .max(60, 'Display name must be at most 60 characters');
 
+// Kept in step with apps/web/src/features/profile/personas.js.
+export const PERSONA_KEYS = ['sprout', 'ember', 'tide', 'plum', 'moss', 'dusk', 'honey', 'frost'];
+export const personaSchema = z.enum(PERSONA_KEYS, { error: 'Pick one of the characters' });
+
+// An empty bio clears it.
+export const bioSchema = z
+  .string()
+  .trim()
+  .max(280, 'Keep it to 280 characters')
+  .nullable()
+  .transform((value) => value || null);
+
 export const timezoneSchema = z
   .string()
   .trim()

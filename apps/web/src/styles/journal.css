@@ -68,8 +68,9 @@
 .panel {
   padding: 20px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 3px solid var(--panel-edge);
+  border-radius: 10px;
+  box-shadow: 0 4px 0 var(--panel-shadow);
 }
 
 .panel__title {
@@ -162,10 +163,11 @@
   gap: 6px;
   padding: 16px 18px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 2px solid var(--panel-edge);
+  border-radius: 8px;
   color: var(--text);
   text-decoration: none;
+  box-shadow: 0 2px 0 var(--panel-shadow);
 }
 
 .entry-card:hover {
@@ -267,25 +269,18 @@
   max-width: 1080px;
 }
 
+/* The room's signs stay in view while writing, with the save pill beside them. */
 .editor-bar {
   position: sticky;
   top: 0;
   z-index: 10;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
   margin: -12px 0 16px;
   padding: 10px 0;
   background: var(--bg);
 }
 
-.editor-bar__back {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 600;
-  margin-right: auto;
+.editor-bar .room-header {
+  margin-bottom: 0;
 }
 
 .save-status {
@@ -356,8 +351,9 @@
   gap: 20px;
   padding: 18px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 3px solid var(--panel-edge);
+  border-radius: 10px;
+  box-shadow: 0 4px 0 var(--panel-shadow);
 }
 
 .picker {
@@ -397,7 +393,7 @@
   gap: 6px;
   min-height: 40px;
   padding: 4px 12px 4px 8px;
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
   font-size: 0.9rem;
@@ -430,7 +426,7 @@
   min-width: 40px;
   min-height: 40px;
   padding: 0 10px;
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
   font-weight: 600;
@@ -464,13 +460,6 @@
 
 .danger-zone__confirm p {
   font-size: 0.95rem;
-}
-
-/* Below 860px the app's top bar (65px) is sticky too; sit just under it. */
-@media (max-width: 860px) {
-  .editor-bar {
-    top: 65px;
-  }
 }
 
 @media (max-width: 900px) {

@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
 import { ME_KEY } from '../auth/useAuth.js';
 
-/** Put the saved account into the `me` cache, which feeds the sidebar, the theme and every page. */
+/** Put the saved account into the `me` cache, which feeds the HUD and every page. */
 function mergeIntoMe(queryClient, { user, settings }) {
   queryClient.setQueryData(ME_KEY, (me) => (me ? { ...me, user, settings } : me));
 }
@@ -25,9 +25,12 @@ export function useUpdateSettings() {
   });
 }
 
+// PATCH /settings takes both; these live on the user, the rest on their settings.
+const USER_KEYS = new Set(['displayName', 'username', 'bio', 'persona']);
+
 /**
- * Settings that apply the moment they're picked (theme, accent, the companion's switches).
- * `mutate({ accent: 'sky' })` shows it at once; if saving fails it goes back to what was saved.
+ * Choices that apply the moment they're picked (your persona, the companion's switches).
+ * `mutate({ persona: 'tide' })` shows it at once; if saving fails it goes back to what was saved.
  */
 export function useSetSetting() {
   const queryClient = useQueryClient();
@@ -36,7 +39,10 @@ export function useSetSetting() {
     onMutate: async (changes) => {
       await queryClient.cancelQueries({ queryKey: ME_KEY });
       const previous = queryClient.getQueryData(ME_KEY);
-      queryClient.setQueryData(ME_KEY, (me) => (me ? { ...me, settings: { ...me.settings, ...changes } } : me));
+      const pick = (wantUser) => Object.fromEntries(Object.entries(changes).filter(([k]) => USER_KEYS.has(k) === wantUser));
+      queryClient.setQueryData(ME_KEY, (me) =>
+        me ? { ...me, user: { ...me.user, ...pick(true) }, settings: { ...me.settings, ...pick(false) } } : me,
+      );
       return { previous };
     },
     onError: (_error, _changes, context) => {
@@ -50,6 +56,15 @@ export function useSetSetting() {
 export function useChangePassword() {
   return useMutation({
     mutationFn: (body) => api('/auth/password', { method: 'POST', body }),
+  });
+}
+
+/** Change the sign-in email. The new address starts unconfirmed, so the reminder banner shows again. */
+export function useChangeEmail() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => api('/auth/email', { method: 'POST', body }),
+    onSuccess: (account) => mergeIntoMe(queryClient, account),
   });
 }
 

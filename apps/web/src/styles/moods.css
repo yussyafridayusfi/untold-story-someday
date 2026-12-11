@@ -35,8 +35,9 @@
   gap: 12px 14px;
   padding: 12px 14px 12px 10px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 2px solid var(--panel-edge);
+  border-radius: 8px;
+  box-shadow: 0 2px 0 var(--panel-shadow);
 }
 
 .mood-card[draggable='true'] {
@@ -185,11 +186,12 @@
   height: 100dvh;
   max-height: 100dvh;
   padding: 0;
-  border: 0;
+  border: 3px solid var(--panel-edge);
   border-left: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--drawer-shadow);
+  box-shadow: 0 4px 0 var(--panel-shadow);
+  border-radius: 10px;
 }
 
 .mood-sheet::backdrop {

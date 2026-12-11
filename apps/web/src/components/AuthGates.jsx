@@ -1,21 +1,7 @@
-import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useMe } from '../features/auth/useAuth.js';
 import { sessionEndReason } from '../features/auth/session.js';
 import { FullPageStatus } from './FullPageStatus.jsx';
-
-function useApplyTheme(theme, accent) {
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
-    else delete root.dataset.theme; // "system": CSS follows prefers-color-scheme
-  }, [theme]);
-  useEffect(() => {
-    const root = document.documentElement;
-    if (accent && accent !== 'sage') root.dataset.accent = accent;
-    else delete root.dataset.accent;
-  }, [accent]);
-}
 
 function MeStatus({ query }) {
   if (query.isPending) return <FullPageStatus kind="loading" message="Opening your journal…" />;
@@ -32,7 +18,6 @@ function MeStatus({ query }) {
 export function RequireAuth() {
   const me = useMe();
   const location = useLocation();
-  useApplyTheme(me.data?.settings?.theme, me.data?.settings?.accent);
 
   if (me.isPending || me.isError) return <MeStatus query={me} />;
   if (!me.data) {
@@ -55,7 +40,6 @@ export function RequireAuth() {
 export function PublicOnly() {
   const me = useMe();
   const location = useLocation();
-  useApplyTheme(undefined);
 
   if (me.isPending || me.isError) return <MeStatus query={me} />;
   if (me.data) return <Navigate to={location.state?.from ?? '/'} replace />;

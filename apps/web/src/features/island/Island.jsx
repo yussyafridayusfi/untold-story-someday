@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { IslandCanvas } from './IslandCanvas.jsx';
-import { COLS, PLACE_SIGNS, PLACE_STANDS, PLACES, ROWS, START, TILE, buildIsland, placeAt } from './islandMap.js';
+import { MAP_H, MAP_W, MAX_SCALE, boundAxis, clamp, frameLayout, zoomAround } from './camera.js';
+import { PLACE_SIGNS, PLACE_STANDS, PLACES, START, TILE, buildIsland, placeAt } from './islandMap.js';
 import { findPath } from './pathfind.js';
 import { spriteUrl } from './sprites.js';
 
 const STEP_MS = 170;
-const MIN_SCALE = 1.25;
-// Room kept under the island for the companion's dialogue box, so it never covers the garden.
-const DIALOGUE_ROOM = 170;
+// A press that moves further than this is a drag (look around), not a tap (walk there).
+const DRAG_SLOP = 8;
+const ZOOM_STEP = 1.25;
 const KEY_DIRS = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
@@ -24,26 +25,35 @@ const isTextField = (el) =>
 
 const dirOf =(dx, dy) => (dx > 0 ? 'right' : dx < 0 ? 'left' : dy < 0 ? 'up' : 'down');
 
-function playerSprite(dir, frame, accent) {
-  if (dir === 'up') return spriteUrl('personUp', frame, { accent });
-  if (dir === 'left') return spriteUrl('personSide', frame, { accent });
-  if (dir === 'right') return spriteUrl('personSide', frame, { accent, mirror: true });
-  return spriteUrl('personDown', frame, { accent });
+function playerSprite(dir, frame, persona) {
+  if (dir === 'up') return spriteUrl('personUp', frame, { persona });
+  if (dir === 'left') return spriteUrl('personSide', frame, { persona });
+  if (dir === 'right') return spriteUrl('personSide', frame, { persona, mirror: true });
+  return spriteUrl('personDown', frame, { persona });
 }
+
+const distance = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y);
+const midpoint = ([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
 const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
 /**
  * The walkable island. Tap or click anywhere (or on a building) to walk there; arrow keys and WASD
  * step one tile; on touch screens a D-pad is shown too. Arriving at a door calls onArrive(placeKey).
+ * Drag to look around, pinch (or ctrl + scroll, or the zoom buttons, or + and -) to zoom.
  * `walkRequest` ({ key, nonce }) walks to a place from outside, e.g. a quest card.
  */
-export function Island({ decorations, accent, companionKind, onArrive, walkRequest, children }) {
+export function Island({ decorations, persona, companionKind, onArrive, walkRequest, children }) {
   const island = useMemo(() => buildIsland(decorations), [decorations]);
   const frameRef = useRef(null);
-  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [viewport, setViewport] = useState({ width: 0, height: 0, screenHeight: 0, hudRoom: 0, dialogueRoom: 0 });
   const [player, setPlayer] = useState({ x: START[0], y: START[1], dir: 'down', frame: 0 });
   const [buddy, setBuddy] = useState({ x: START[0] - 1, y: START[1], dir: 'right' });
+  // The person's own zoom and camera. null means "the default": the whole island on wide screens,
+  // and on phones a closer view that follows the person.
+  const [zoom, setZoom] = useState(null);
+  const [pan, setPan] = useState(null);
+  const [gesturing, setGesturing] = useState(false);
   const queue = useRef([]);
   const playerRef = useRef(player);
   playerRef.current = player;
@@ -51,31 +61,106 @@ export function Island({ decorations, accent, companionKind, onArrive, walkReque
   onArriveRef.current = onArrive;
   const [showPad] = useState(isCoarsePointer);
 
-  // Big frames use whole-number scaling (2× to 4×) so every pixel stays square. A frame narrower
-  // than 2× scales the island to fit its width, so the whole island (garden included) stays in
-  // view; phones stop at 1.25× so the people stay big enough to tap, and the camera follows them.
+  // The HUD sits along the top and the dialogue along the bottom; the island is laid out in the
+  // space between them, so no panel covers a house.
   useLayoutEffect(() => {
     const el = frameRef.current;
     if (!el) return undefined;
-    const measure = () => setViewport({ width: el.clientWidth, height: el.clientHeight });
+    const hud = el.querySelector('.hud');
+    const dialogue = el.querySelector('.island__dialogue');
+    const measure = () => {
+      const next = {
+        width: el.clientWidth,
+        height: el.clientHeight,
+        screenHeight: window.innerHeight,
+        hudRoom: hud ? hud.offsetTop + hud.offsetHeight + 8 : 0,
+        dialogueRoom: dialogue ? el.clientHeight - dialogue.offsetTop + 8 : 0,
+      };
+      setViewport((prev) => (Object.keys(next).every((k) => prev[k] === next[k]) ? prev : next));
+    };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
+    for (const node of [el, hud, dialogue]) if (node) observer.observe(node);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
   }, []);
 
-  const fit = viewport.width / (COLS * TILE) || 2;
-  const scale = fit >= 2 ? Math.min(4, Math.floor(fit)) : Math.max(MIN_SCALE, fit);
-  const mapW = COLS * TILE * scale;
-  const mapH = ROWS * TILE * scale;
+  const layout = frameLayout(viewport);
+  const scale = clamp(zoom ?? layout.defaultScale, layout.minScale, MAX_SCALE);
+  const mapW = MAP_W * scale;
+  const mapH = MAP_H * scale;
   const cell = TILE * scale;
+  const viewTop = viewport.hudRoom;
+  const viewBottom = viewport.height - layout.bottomRoom;
 
-  // The camera follows the person when the island is bigger than the frame (phones, small windows).
-  const clamp = (value, max) => Math.max(0, Math.min(value, max));
-  const camX = mapW > viewport.width ? clamp(player.x * cell + cell / 2 - viewport.width / 2, mapW - viewport.width) : (mapW - viewport.width) / 2;
-  const camY = mapH > viewport.height ? clamp(player.y * cell + cell / 2 - viewport.height / 2, mapH - viewport.height) : 0;
-  // When the whole island fits across, it sits at the top and the dialogue gets the room below it.
-  const fitsWidth = mapW <= viewport.width + 1;
+  // Keeps the map from sliding off: centred on an axis where it fits, edge to edge where it doesn't.
+  const bound = (t, s) => ({
+    x: boundAxis(t.x, MAP_W * s, 0, viewport.width),
+    y: boundAxis(t.y, MAP_H * s, viewTop, viewBottom),
+  });
+  // With no camera of their own, the view follows the person.
+  const follow = {
+    x: viewport.width / 2 - (player.x + 0.5) * cell,
+    y: (viewTop + viewBottom) / 2 - (player.y + 0.5) * cell,
+  };
+  const cam = bound(pan ?? follow, scale);
+
+  // Walking out of the part they were looking at hands the camera back to the person.
+  const camRef = useRef(cam);
+  camRef.current = { ...cam, cell, viewTop, viewBottom, width: viewport.width };
+  useEffect(() => {
+    if (!pan) return;
+    const c = camRef.current;
+    const sx = player.x * c.cell + c.x;
+    const sy = player.y * c.cell + c.y;
+    if (sx < 0 || sx + c.cell > c.width || sy < c.viewTop || sy + c.cell > c.viewBottom) setPan(null);
+    // Only a step should do this, not looking around.
+  }, [player.x, player.y]);
+
+  // A change of scale jumps straight there; easing the offset while the size snaps would wobble.
+  const lastScale = useRef(scale);
+  const rescaled = lastScale.current !== scale;
+  useEffect(() => {
+    lastScale.current = scale;
+  });
+
+  const zoomTo = (next, point) => {
+    const s = clamp(next, layout.minScale, MAX_SCALE);
+    if (s === scale) return;
+    const at = point ?? { x: viewport.width / 2, y: (viewTop + viewBottom) / 2 };
+    setZoom(s);
+    setPan(bound({ x: zoomAround(at.x, cam.x, scale, s), y: zoomAround(at.y, cam.y, scale, s) }, s));
+  };
+  const showWholeIsland = () => {
+    setZoom(layout.minScale);
+    setPan(null);
+  };
+  const canZoomIn = scale < MAX_SCALE;
+  const canZoomOut = scale > layout.minScale + 0.001;
+
+  // Trackpad pinches arrive as ctrl + wheel; plain scrolling is left to the page.
+  const zoomRef = useRef(zoomTo);
+  zoomRef.current = zoomTo;
+  const scaleRef = useRef(scale);
+  scaleRef.current = scale;
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el) return undefined;
+    const onWheel = (event) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const rect = el.getBoundingClientRect();
+      zoomRef.current(scaleRef.current * Math.exp(-event.deltaY / 200), {
+        x: event.clientX - rect.left - el.clientLeft,
+        y: event.clientY - rect.top - el.clientTop,
+      });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   const step = useCallback(
     ([nx, ny]) => {
@@ -120,13 +205,73 @@ export function Island({ decorations, accent, companionKind, onArrive, walkReque
     if (place) walkTo(place.stand);
   }, [walkRequest, walkTo]);
 
+  const pointers = useRef(new Map());
+  const gesture = useRef(null);
+  const framePoint = (event) => {
+    const el = frameRef.current;
+    const rect = el.getBoundingClientRect();
+    return { x: event.clientX - rect.left - el.clientLeft, y: event.clientY - rect.top - el.clientTop };
+  };
+
   const onPointerDown = (event) => {
-    if (event.button !== undefined && event.button !== 0) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const tx = Math.floor((event.clientX - rect.left) / cell);
-    const ty = Math.floor((event.clientY - rect.top) / cell);
-    const place = placeAt(tx, ty);
-    walkTo(place ? place.stand : [tx, ty]);
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    pointers.current.set(event.pointerId, framePoint(event));
+    const points = [...pointers.current.values()];
+    if (points.length === 1) {
+      gesture.current = { kind: 'tap', start: points[0], cam };
+    } else if (points.length === 2) {
+      gesture.current = { kind: 'pinch', distance: distance(points), mid: midpoint(points), cam, scale };
+      setGesturing(true);
+    }
+  };
+
+  const onPointerMove = (event) => {
+    if (!pointers.current.has(event.pointerId)) return;
+    pointers.current.set(event.pointerId, framePoint(event));
+    const g = gesture.current;
+    if (!g) return;
+    const points = [...pointers.current.values()];
+    if (g.kind === 'pinch') {
+      if (points.length < 2) return;
+      const s = clamp((g.scale * distance(points)) / g.distance, layout.minScale, MAX_SCALE);
+      const mid = midpoint(points);
+      setZoom(s);
+      setPan(
+        bound(
+          { x: mid.x - (g.mid.x - g.cam.x) * (s / g.scale), y: mid.y - (g.mid.y - g.cam.y) * (s / g.scale) },
+          s,
+        ),
+      );
+      return;
+    }
+    const dx = points[0].x - g.start.x;
+    const dy = points[0].y - g.start.y;
+    if (g.kind === 'tap') {
+      if (Math.hypot(dx, dy) < DRAG_SLOP) return;
+      g.kind = 'drag';
+      setGesturing(true);
+    }
+    setPan(bound({ x: g.cam.x + dx, y: g.cam.y + dy }, scale));
+  };
+
+  const endPointer = (event, cancelled) => {
+    if (!pointers.current.has(event.pointerId)) return;
+    const g = gesture.current;
+    const point = pointers.current.get(event.pointerId);
+    pointers.current.delete(event.pointerId);
+    if (!cancelled && g?.kind === 'tap' && pointers.current.size === 0) {
+      const tx = Math.floor((point.x - cam.x) / cell);
+      const ty = Math.floor((point.y - cam.y) / cell);
+      const place = placeAt(tx, ty);
+      walkTo(place ? place.stand : [tx, ty]);
+    }
+    // After a pinch, the finger still down does nothing until it lifts too.
+    if (g?.kind === 'pinch') gesture.current = { kind: 'done' };
+    if (pointers.current.size === 0) {
+      gesture.current = null;
+      setGesturing(false);
+    }
   };
 
   const nudge = useCallback(
@@ -142,6 +287,12 @@ export function Island({ decorations, accent, companionKind, onArrive, walkReque
   const onKeyDown = (event) => {
     // Typing in the dialogue's writing box (or using shortcuts) must never move the avatar.
     if (event.ctrlKey || event.metaKey || event.altKey || isTextField(event.target)) return;
+    if (event.key === '+' || event.key === '=' || event.key === '-' || event.key === '0') {
+      event.preventDefault();
+      if (event.key === '0') showWholeIsland();
+      else zoomTo(event.key === '-' ? scale / ZOOM_STEP : scale * ZOOM_STEP);
+      return;
+    }
     const dir = KEY_DIRS[event.key] ?? KEY_DIRS[event.key.toLowerCase?.()];
     if (!dir) return;
     event.preventDefault();
@@ -168,17 +319,20 @@ export function Island({ decorations, accent, companionKind, onArrive, walkReque
     <div className="island">
       <div
         ref={frameRef}
-        className="island__frame"
-        style={fitsWidth ? { minHeight: mapH + DIALOGUE_ROOM } : undefined}
+        className={gesturing || rescaled ? 'island__frame island__frame--still' : 'island__frame'}
+        style={layout.frameHeight ? { height: layout.frameHeight } : undefined}
         tabIndex={0}
         role="application"
-        aria-label="Your island. Use the arrow keys or WASD to walk, or the place buttons below."
+        aria-label="Your island. Use the arrow keys or WASD to walk, plus and minus to zoom, or the place buttons below."
         onKeyDown={onKeyDown}
       >
         <div
           className="island__map"
-          style={{ width: mapW, height: mapH, transform: `translate(${-camX}px, ${-camY}px)` }}
+          style={{ width: mapW, height: mapH, transform: `translate(${cam.x}px, ${cam.y}px)` }}
           onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={(e) => endPointer(e, false)}
+          onPointerCancel={(e) => endPointer(e, true)}
         >
           <IslandCanvas island={island} />
           {island.glows.map(([x, y]) => (
@@ -205,7 +359,7 @@ export function Island({ decorations, accent, companionKind, onArrive, walkReque
           />
           <img
             className="island__sprite"
-            src={playerSprite(player.dir, player.frame, accent)}
+            src={playerSprite(player.dir, player.frame, persona)}
             style={sprite(player.x, player.y)}
             alt=""
             draggable={false}
@@ -238,6 +392,17 @@ export function Island({ decorations, accent, companionKind, onArrive, walkReque
             ))}
           </div>
         ) : null}
+      </div>
+      <div className="island__zoom" role="group" aria-label="Zoom">
+        <button type="button" className="pill-btn" onClick={() => zoomTo(scale / ZOOM_STEP)} disabled={!canZoomOut} aria-label="Zoom out">
+          <span aria-hidden="true">−</span>
+        </button>
+        <button type="button" className="pill-btn" onClick={() => zoomTo(scale * ZOOM_STEP)} disabled={!canZoomIn} aria-label="Zoom in">
+          <span aria-hidden="true">+</span>
+        </button>
+        <button type="button" className="pill-btn" onClick={showWholeIsland} disabled={!canZoomOut && !pan}>
+          Whole island
+        </button>
       </div>
       <nav className="island__places" aria-label="Places on your island">
         {Object.entries(PLACES).map(([key, place]) => (

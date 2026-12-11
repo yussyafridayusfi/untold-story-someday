@@ -35,6 +35,10 @@ export const users = pgTable('users', {
   username: text('username').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   displayName: text('display_name').notNull(),
+  // A few lines about themselves, shown on their island card. Optional.
+  bio: text('bio'),
+  // Which preset pixel persona they walk the island as (see apps/web/src/features/profile/personas.js).
+  persona: text('persona').notNull().default('sprout'),
   // Carried in the session token; bumping it (password change) ends every other session.
   sessionVersion: integer('session_version').notNull().default(0),
   // Null until the link in the welcome email is opened. Unverified accounts still work, with a reminder.
@@ -43,7 +47,7 @@ export const users = pgTable('users', {
   emailVerifyTokenHash: text('email_verify_token_hash'),
   emailVerifyExpiresAt: timestamp('email_verify_expires_at', { withTimezone: true }),
   createdAt: createdAt(),
-});
+}, (t) => [check('users_bio_length', sql`char_length(${t.bio}) <= 280`)]);
 
 export const settings = pgTable('settings', {
   userId: uuid('user_id')

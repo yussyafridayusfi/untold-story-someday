@@ -26,6 +26,7 @@ import {
 import { api, fieldErrors } from '../lib/api.js';
 import { formatDateTime, formatTime, isoToZonedInput, relativeTime, zonedInputToIso } from '../lib/dates.js';
 import { EnvelopeArt, letterStatus } from './LettersPage.jsx';
+import { RoomHeader } from '../components/RoomHeader.jsx';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const AUTOSAVE_MS = 5000;
@@ -651,6 +652,7 @@ export function LetterEditorPage() {
   if (letter.isPending) {
     return (
       <section className="page">
+        <RoomHeader place="attic" here="A letter" />
         <SectionLoading label="Opening letter" />
       </section>
     );
@@ -658,6 +660,7 @@ export function LetterEditorPage() {
   if (letter.isError) {
     return (
       <section className="page">
+        <RoomHeader place="attic" here="A letter" />
         {letter.error.status === 404 ? (
           <div className="empty">
             <p className="empty__label">Letter not found</p>
@@ -709,10 +712,9 @@ export function LetterEditorPage() {
   return (
     <section className="page page--letter">
       <div className="editor-bar">
-        <Link to="/letters" className="editor-bar__back">
-          Time capsule
-        </Link>
-        <span className={`letter-status letter-status--${info.tone}`}>{info.label}</span>
+        <RoomHeader place="attic" here="A letter">
+          <span className={`letter-status letter-status--${info.tone}`}>{info.label}</span>
+        </RoomHeader>
       </div>
 
       <header className="page__header">

@@ -1,18 +1,25 @@
-/* Phase 5: settings. One column of quiet sections divided by rules, not boxed cards: it is a
-   form page, and the content (fields) should carry it. The theme options reuse the dot motif. */
+/* Settings: one room of parchment cards, like every other room on the island. Profile first,
+   then the account, then the island's own choices. */
 
 .settings {
-  max-width: 640px;
+  max-width: 680px;
 }
 
 .settings-section {
-  padding: 24px 0;
-  border-top: 1px solid var(--border);
+  margin-bottom: 20px;
+  padding: 20px clamp(16px, 4vw, 24px) 22px;
+  border: 3px solid var(--panel-edge);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 4px 0 var(--panel-shadow);
+  scroll-margin-top: 16px;
 }
 
-.settings-section:first-of-type {
-  border-top: 0;
-  padding-top: 4px;
+.settings-section .section-title {
+  margin-bottom: 12px;
+  font-family: var(--font-pixel);
+  font-weight: 600;
+  font-size: 1.3rem;
 }
 
 .settings-section__intro {
@@ -61,83 +68,20 @@
   display: none;
 }
 
-/* ---------- Theme picker ---------- */
-
-.theme-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.theme-option input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-}
-
-.theme-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 16px 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  font-weight: 500;
-}
-
-.theme-option:hover {
-  border-color: var(--border-strong);
-}
-
-.theme-option:has(input:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.theme-option--selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  font-weight: 650;
-}
-
-/* A dot showing the page color each theme gives: warm paper, warm ink, or half of each. */
-.theme-option__swatch {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1px solid var(--border-strong);
-  flex: none;
-}
-
-.theme-option__swatch--light {
-  background: #f7f6f3;
-}
-
-.theme-option__swatch--dark {
-  background: #171714;
-}
-
-.theme-option__swatch--system {
-  background: linear-gradient(90deg, #f7f6f3 50%, #171714 50%);
-}
-
 .settings-stack {
   display: grid;
   gap: 22px;
 }
 
-/* ---------- Accent picker ---------- */
+/* ---------- Persona picker ---------- */
 
-.accent-picker {
-  display: flex;
-  flex-wrap: wrap;
+.persona-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 8px;
 }
 
-.accent-option input,
+.persona-option input,
 .companion-option input {
   position: absolute;
   opacity: 0;
@@ -145,72 +89,72 @@
   height: 1px;
 }
 
-.accent-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 14px 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  font-weight: 500;
+.persona-option {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 6px 8px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--paper-2);
+  font-weight: 600;
+  font-size: 0.9rem;
 }
 
-.accent-option:hover,
+.persona-option__frame {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 3px solid var(--panel-edge);
+  border-radius: 50%;
+  background: var(--leaf-soft);
+  overflow: hidden;
+}
+
+.persona-option__frame img {
+  width: 48px;
+  height: 48px;
+  margin-top: 6px;
+  image-rendering: pixelated;
+}
+
+.persona-option--selected {
+  border-color: var(--panel-shadow);
+  background: var(--panel);
+  box-shadow: 0 3px 0 var(--panel-shadow);
+}
+
+.persona-option:hover,
 .companion-option:hover {
-  border-color: var(--border-strong);
+  border-color: var(--panel-edge);
 }
 
-.accent-option:has(input:focus-visible),
+.persona-option:has(input:focus-visible),
 .companion-option:has(input:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-.accent-option--selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  font-weight: 650;
+.settings-bio {
+  min-height: 84px;
+  resize: vertical;
 }
 
-.accent-option__swatch {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 2px solid var(--surface);
-  box-shadow: 0 0 0 1px var(--border-strong);
-  flex: none;
-}
-
-.accent-preview {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-}
-
-.accent-preview img {
-  width: 32px;
-  height: 32px;
-  image-rendering: pixelated;
-}
-
-.accent-preview .btn {
-  pointer-events: none;
-}
-
-.accent-preview__chip {
-  padding: 3px 10px;
+.settings-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--panel-edge);
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--text);
-  font-size: 0.875rem;
-  font-weight: 600;
+  background: var(--paper-2);
+  font-size: 0.8rem;
+  font-weight: 650;
+  vertical-align: 2px;
+}
+
+.settings-tag--ok {
+  background: var(--leaf-soft);
 }
 
 /* ---------- Companion ---------- */

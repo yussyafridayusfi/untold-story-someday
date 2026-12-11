@@ -23,6 +23,8 @@ The work is split into phases. **After each phase, stop so the owner can check i
 | 13 | Letters by email, and free deployment | done |
 | 14 | A slimmer, island-themed menu | done |
 | 15 | Calls you may need: treasure chests with voice messages | done |
+| 16 | One island: no sidebar, one parchment theme for every house, profile (persona, bio, email, password) | built, waiting for the owner's check |
+| 17 | See the whole island: no panel covers a house; drag, pinch and zoom | built, waiting for the owner's check |
 
 Notes for each finished phase are in `docs/implementation-timeline/`.
 
@@ -207,6 +209,128 @@ A page of treasure chests. Each holds a short voice message, as if a kind strang
 - **API:** Drive link parsing, the limit of 10, opening once per key, reset, and user isolation.
 - **Vitest:** the Drive link parser and the playback fallback choice.
 - **Browser:** desktop and 375 px, keyboard only, and reduced motion.
+
+## Phase 16: One island, no sidebar, and a profile you can dress
+Today the app looks like two products. The island, Calls and the sidebar use the parchment/pixel palette (`--panel`, `--ink`, `--font-pixel`). The other houses (study and entry editor, garden, paint shed, tower, settings) use the plain Figtree tokens (`--bg`, `--surface`, `--text`), which turn dark in OS dark mode. The sidebar also repeats what the island already does, because the island *is* the menu.
+
+Decided with the owner:
+- Calls gets its own building on the island.
+- The theme (light/dark/system) and accent pickers are removed: parchment everywhere.
+- The profile picture is a preset pixel persona, not an upload.
+
+### 16a. No sidebar
+- **`AppLayout.jsx`:** remove `NAV_ITEMS`, the phone topbar/drawer and `aside.sidebar`. Keep `IdleWarning` and `VerifyEmailBanner`. Delete the sidebar CSS in `index.css`; `.main` goes full width.
+- **Sign out:** moves to Settings ("Leave the island") and to a small door button in the HUD next to the gear.
+- **The phone booth:** a new building in `islandMap.js` (`key: 'phone'`, `to: '/calls'`), plus `PLACES.phone` ("The phone booth" / "Calls you may need") and a companion line for it. The place buttons under the map pick it up.
+
+### 16b. Every house looks like the island
+- **One palette.** The plain tokens point at the parchment ones:
+  - `--bg` → `--paper`
+  - `--surface` → `--panel`
+  - `--surface-2` → `--panel-2`
+  - `--text` → `--ink`
+  - `--text-muted` → `--ink-soft`
+  - `--accent` → `--leaf`
+
+  Delete the dark-theme blocks and the `data-accent` overrides. `AuthGates.jsx` stops setting `data-theme`/`data-accent`. The `theme` and `accent` columns stay in the database, unused, so there's no destructive migration.
+- **`components/RoomHeader.jsx`:** one header for every room:
+  - the wooden "← Back to my little world" sign;
+  - a sign-style crumb on sub-pages (*My little world › The study › Friday, Dec 11*);
+  - the title in the pixel font;
+  - an optional slot on the right (for example "Saves on its own as you write").
+
+  It replaces the current pair of the back sign and the plain "Back to memories" link.
+- **Shared parchment pieces in `index.css`:**
+  - `.card` (panel, wood border, offset shadow);
+  - wooden `.btn` variants matching `.pill-btn`;
+  - `.input`/`select`/`textarea`/date inputs on `--paper-2` with ink text and a 2px focus ring.
+
+  Then sweep `journal.css`, `calendar.css`, `moods.css`, `letters.css` and `settings.css` to use them. `calls.css` is the reference.
+- **Same flow everywhere:**
+  - list rooms: RoomHeader → intro line → main action → content;
+  - editors: RoomHeader with a crumb and the save pill → fields in cards.
+
+### 16c. Profile: picture, username, email, password, bio
+- **Personas:** `features/profile/personas.js` holds 8 presets: sprout, ember, tide, plum, moss, dusk, honey, frost. Each one recolours the `PERSON` sprite's hair, skin and shirt.
+  - `spriteUrl()` takes `{ persona }` instead of the accent.
+  - The HUD avatar, the walking player and the profile card all use it.
+- **API:**
+  - Migration `0006_profile`: `users.bio` (≤ 280 characters, a CHECK) and `users.persona` (default `'sprout'`).
+  - Both are in `publicUserColumns` and the export.
+  - `PATCH /settings` accepts `bio` and `persona` (`bioSchema`, `personaSchema` in `validators.js`; the persona keys must match the web list).
+  - New `POST /auth/email` `{ currentPassword, email }`:
+    - a wrong password → 400 on `currentPassword`;
+    - the same email → 400 on `email`;
+    - a taken email → 409 on `email`;
+    - success clears `emailVerifiedAt` and sends a "confirm your new address" link;
+    - returns the `/auth/me` shape;
+    - uses the password-change rate limit.
+- **Settings → Profile** (first section, `#profile`; the HUD gear links here):
+  - a persona grid (radio buttons, saves at once);
+  - display name, username and bio (with a 280-character counter);
+  - time zone and "Send letters to" in a small group under it.
+- **Settings → Email:** the current address and whether it's confirmed, then a change form (new email + current password).
+- **Settings → Password:** unchanged.
+- **Settings → Leave the island:** sign out.
+- **HUD:** shows the bio under the name, on one line.
+
+### Tests and checks
+- **API (`account.test.js`):**
+  - bio and persona round-trip through `/auth/me`;
+  - a bio over 280 characters → 400;
+  - an unknown persona → 400;
+  - isolation between users;
+  - change email: wrong password, taken email, success resets verification, signed out → 401;
+  - the export includes bio and persona.
+- **Browser:**
+  - no sidebar anywhere, at desktop and 375px;
+  - each house has the same header, cards, buttons and inputs, even with the OS in dark mode;
+  - walking to the phone booth opens Calls;
+  - choosing a persona changes the HUD and the walker;
+  - contrast checks on the new token pairs;
+  - keyboard pass on the persona grid.
+
+---
+
+## Phase 17: See the whole island (`Island.jsx`, `camera.js`, `Hud.jsx`, `island.css`)
+Two problems on the island, from the owner's screenshot:
+- **The HUD covers houses.** The profile, mood, date and quest cards are drawn on top of the map. They hide the garden's top edge, part of Home and the tower (Time capsule) almost entirely.
+- **The island can't be moved or zoomed.** Its scale comes from the frame's width only. On a phone it opens close-up and only follows the person, so you can't look over at the garden without walking there.
+
+### 17a. No panel covers a house
+- **The HUD is one strip along the top.**
+  - On wide screens the profile and the mood card sit side by side.
+  - The quests fold behind the ⭐ button in the same row as the date, ⚙️ and 🚪, and open as a dropdown at every width. Before, they only folded on phones.
+  - On phones the profile and mood stack, and the date row wraps.
+- **The island is laid out between the HUD and the dialogue.** `Island.jsx` measures the HUD and the dialogue box (ResizeObserver). The map's top edge starts under the HUD, and its bottom stops above the dialogue.
+- **Wide frames (600px and up) show the whole island.**
+  - The frame grows tall enough for HUD + island + dialogue room, up to the window's height.
+  - The scale is the biggest that fits: a whole number from 2× (square pixels), never below 1.25×.
+  - It's centred when there's room either side.
+- **Phones** keep the CSS height, open at 1.25× (people big enough to tap) and follow the person.
+
+### 17b. Drag, pinch and zoom
+- **Drag** (one finger or the mouse) looks around. A press that moves less than 8px is still a tap, which walks there. Taps walk on release now, not on press, so a drag never starts a walk.
+- **Pinch** with two fingers zooms around the point between them.
+  - From 4× down to the whole island: the island's width on phones, the fit scale on wide screens.
+  - Trackpad pinch (ctrl + scroll) does the same on a computer; plain scrolling still scrolls the page.
+- **Buttons under the map:** − / + / "Whole island". **Keys** on the focused island: `+` `-` and `0` (whole island). Every gesture has a button or key alternative.
+- **The map never slides off.** It's centred on an axis where it fits and edge to edge where it doesn't (`boundAxis`).
+- **Walking hands the camera back.** After you look around, walking out of the part in view makes the camera follow the person again.
+- While a finger is down, and on the frame where the scale changes, transitions are off, so the island stays under the finger. `touch-action: none` on the map keeps the browser from scrolling or zooming the page instead.
+
+### Tests and checks
+- **`camera.test.js` (Vitest):**
+  - a wide screen fits the whole island between the HUD and the dialogue at a whole-number scale;
+  - a short laptop screen stays at 1.25×;
+  - a phone opens at 1.25× and can zoom out to the island's width;
+  - `boundAxis` centres or clamps;
+  - `zoomAround` keeps the point under the fingers still.
+- **Browser** (the owner's servers):
+  - desktop: every house and sign is visible with no card over it, and the quests dropdown opens and closes;
+  - 375px: drag to the garden, pinch out to the whole island, tap still walks, the D-pad still works;
+  - keyboard: `+` `-` `0` and the zoom buttons;
+  - reduced motion: no easing.
 
 ---
 

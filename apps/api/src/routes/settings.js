@@ -4,7 +4,14 @@ import { z } from 'zod';
 import { db, isUniqueViolation } from '../db/index.js';
 import { settings, users } from '../db/schema.js';
 import { publicSettingsColumns, publicUserColumns } from '../db/seed.js';
-import { displayNameSchema, emailSchema, timezoneSchema, usernameSchema } from '../lib/validators.js';
+import {
+  bioSchema,
+  displayNameSchema,
+  emailSchema,
+  personaSchema,
+  timezoneSchema,
+  usernameSchema,
+} from '../lib/validators.js';
 import { usernameTaken } from '../lib/http-error.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validate } from '../middleware/validate.js';
@@ -16,6 +23,8 @@ const updateBody = z
   .object({
     displayName: displayNameSchema,
     username: usernameSchema,
+    bio: bioSchema,
+    persona: personaSchema,
     timezone: timezoneSchema,
     // An empty field clears it: new letters then start without a recipient.
     defaultLetterEmail: z.union([z.literal('').transform(() => null), z.null(), emailSchema]),
@@ -49,10 +58,10 @@ router.get('/', async (req, res) => {
 });
 
 router.patch('/', validate({ body: updateBody }), async (req, res) => {
-  const { displayName, username, ...settingsChanges } = req.valid.body;
+  const { displayName, username, bio, persona, ...settingsChanges } = req.valid.body;
 
   const account = await db.transaction(async (tx) => {
-    const userChanges = Object.fromEntries(Object.entries({ displayName, username }).filter(([, v]) => v !== undefined));
+    const userChanges = Object.fromEntries(Object.entries({ displayName, username, bio, persona }).filter(([, v]) => v !== undefined));
     if (Object.keys(userChanges).length) {
       try {
         await tx.update(users).set(userChanges).where(eq(users.id, req.userId));

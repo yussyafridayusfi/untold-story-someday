@@ -5,12 +5,21 @@ import { PasswordChecklist } from '../components/PasswordChecklist.jsx';
 import { passwordProblems } from '../features/auth/passwordRules.js';
 import { USERNAME_HINT, usernameProblem } from '../features/auth/usernameRules.js';
 import { COMPANIONS, companionOf } from '../features/companion/companions.js';
-import { SHIRT_COLOURS, spriteUrl } from '../features/island/sprites.js';
+import { useLogout } from '../features/auth/useAuth.js';
+import { spriteUrl } from '../features/island/sprites.js';
+import { PERSONAS, personaOf } from '../features/profile/personas.js';
 import { collectionBadges } from '../features/progress/achievements.js';
 import { useProgress } from '../features/progress/useHome.js';
-import { useChangePassword, useExportData, useSetSetting, useUpdateSettings } from '../features/settings/useSettings.js';
+import {
+  useChangeEmail,
+  useChangePassword,
+  useExportData,
+  useSetSetting,
+  useUpdateSettings,
+} from '../features/settings/useSettings.js';
 import { fieldErrors } from '../lib/api.js';
 import { formatEntryDate, todayIn } from '../lib/dates.js';
+import { RoomHeader } from '../components/RoomHeader.jsx';
 
 function deviceTimeZone() {
   try {
@@ -56,26 +65,69 @@ function SettingsSection({ id: anchor, title, intro, children }) {
   );
 }
 
-function ProfileForm({ user, settings }) {
-  const saved = {
-    displayName: user.displayName,
-    username: user.username,
-    timezone: settings.timezone,
-    defaultLetterEmail: settings.defaultLetterEmail ?? '',
-  };
+const BIO_MAX = 280;
+
+/** The character you walk the island as. Saved the moment it's picked, like the HUD shows it. */
+function PersonaPicker({ persona }) {
+  const save = useSetSetting();
+  const name = useId();
+  const current = personaOf(persona).key;
+  return (
+    <fieldset className="picker">
+      <legend className="field__label">Your picture</legend>
+      <div className="persona-picker">
+        {PERSONAS.map((option) => (
+          <label key={option.key} className={`persona-option${current === option.key ? ' persona-option--selected' : ''}`}>
+            <input
+              type="radio"
+              name={name}
+              value={option.key}
+              checked={current === option.key}
+              onChange={() => save.mutate({ persona: option.key })}
+            />
+            <span className="persona-option__frame" aria-hidden="true">
+              <img src={spriteUrl('personDown', 0, { persona: option.key })} alt="" draggable={false} />
+            </span>
+            <span className="persona-option__name">{option.label}</span>
+          </label>
+        ))}
+      </div>
+      <p className="field__hint">This is you on the island, and on your card in the corner.</p>
+      {save.isError ? <FormAlert>Couldn't save that. {save.error.message}</FormAlert> : null}
+    </fieldset>
+  );
+}
+
+/** A small form over a few account fields: tracks what changed and sends only that. */
+function useAccountForm(saved) {
   const [form, setForm] = useState(saved);
   const [localErrors, setLocalErrors] = useState({});
   const update = useUpdateSettings();
-  const zones = useTimeZones(form.timezone);
-  const device = deviceTimeZone();
-
   const changes = Object.fromEntries(Object.entries(form).filter(([key, value]) => value !== saved[key]));
   const dirty = Object.keys(changes).length > 0;
-  const errors = { ...fieldErrors(update.error), ...localErrors };
   const set = (key) => (event) => {
     update.reset();
     setForm((f) => ({ ...f, [key]: event.target.value }));
   };
+  return { form, setForm, set, changes, dirty, update, errors: { ...fieldErrors(update.error), ...localErrors }, setLocalErrors };
+}
+
+function SaveRow({ update, dirty, label, done = 'Saved.' }) {
+  return (
+    <div className="settings-actions">
+      <button type="submit" className="btn btn--primary" disabled={update.isPending || !dirty}>
+        {update.isPending ? 'Saving…' : label}
+      </button>
+      <p className="settings-status" role="status">
+        {update.isSuccess && !dirty ? done : ''}
+      </p>
+    </div>
+  );
+}
+
+function ProfileForm({ user }) {
+  const savedOf = (u) => ({ displayName: u.displayName, username: u.username, bio: u.bio ?? '' });
+  const { form, setForm, set, changes, dirty, update, errors, setLocalErrors } = useAccountForm(savedOf(user));
 
   const submit = (event) => {
     event.preventDefault();
@@ -83,20 +135,13 @@ function ProfileForm({ user, settings }) {
     if (!form.displayName.trim()) next.displayName = ['Tell us what to call you'];
     const nameProblem = usernameProblem(form.username);
     if (nameProblem) next.username = [nameProblem];
+    if (form.bio.trim().length > BIO_MAX) next.bio = [`Keep it to ${BIO_MAX} characters`];
     setLocalErrors(next);
     if (Object.keys(next).length || !dirty) return;
-    update.mutate(changes, {
-      onSuccess: ({ user: savedUser, settings: savedSettings }) =>
-        setForm({
-          displayName: savedUser.displayName,
-          username: savedUser.username,
-          timezone: savedSettings.timezone,
-          defaultLetterEmail: savedSettings.defaultLetterEmail ?? '',
-        }),
-    });
+    update.mutate(changes, { onSuccess: ({ user: savedUser }) => setForm(savedOf(savedUser)) });
   };
 
-  const clock = zoneClock(form.timezone);
+  const bioLeft = BIO_MAX - form.bio.length;
 
   return (
     <form className="form settings-form" onSubmit={submit} noValidate>
@@ -130,15 +175,48 @@ function ProfileForm({ user, settings }) {
         )}
       </Field>
 
-      <div className="field">
-        <span className="field__label">Email</span>
-        <p className="settings-readonly">{user.email}</p>
-        <p className="field__hint">
-          {user.emailVerifiedAt
-            ? "Confirmed. You can also sign in with it. It can't be changed yet."
-            : 'Not confirmed yet: open the link we emailed you. You can also sign in with it.'}
-        </p>
-      </div>
+      <Field
+        label="A little about you (optional)"
+        errors={errors.bio}
+        hint={
+          <span aria-live="polite">
+            Shown on your card on the island. {bioLeft >= 0 ? `${bioLeft} characters left.` : `${-bioLeft} too many.`}
+          </span>
+        }
+      >
+        {(a11y) => (
+          <textarea
+            {...a11y}
+            className="input settings-bio"
+            rows={3}
+            value={form.bio}
+            onChange={set('bio')}
+            placeholder="Collecting small good things."
+          />
+        )}
+      </Field>
+
+      <SaveRow update={update} dirty={dirty} label="Save profile" />
+    </form>
+  );
+}
+
+function TimeForm({ settings }) {
+  const savedOf = (s) => ({ timezone: s.timezone, defaultLetterEmail: s.defaultLetterEmail ?? '' });
+  const { form, setForm, set, changes, dirty, update, errors } = useAccountForm(savedOf(settings));
+  const zones = useTimeZones(form.timezone);
+  const device = deviceTimeZone();
+  const clock = zoneClock(form.timezone);
+
+  const submit = (event) => {
+    event.preventDefault();
+    if (!dirty) return;
+    update.mutate(changes, { onSuccess: ({ settings: savedSettings }) => setForm(savedOf(savedSettings)) });
+  };
+
+  return (
+    <form className="form settings-form" onSubmit={submit} noValidate>
+      <FormAlert>{update.isError && !update.error.issues.length ? update.error.message : null}</FormAlert>
 
       <Field
         label="Time zone"
@@ -189,90 +267,84 @@ function ProfileForm({ user, settings }) {
         )}
       </Field>
 
-      <div className="settings-actions">
-        <button type="submit" className="btn btn--primary" disabled={update.isPending || !dirty}>
-          {update.isPending ? 'Saving…' : 'Save changes'}
-        </button>
-        <p className="settings-status" role="status">
-          {update.isSuccess && !dirty ? 'Saved.' : ''}
+      <SaveRow update={update} dirty={dirty} label="Save changes" />
+    </form>
+  );
+}
+
+const EMPTY_EMAIL = { email: '', currentPassword: '' };
+
+function EmailForm({ user }) {
+  const [form, setForm] = useState(EMPTY_EMAIL);
+  const [localErrors, setLocalErrors] = useState({});
+  const change = useChangeEmail();
+  const errors = { ...fieldErrors(change.error), ...localErrors };
+
+  const set = (key) => (event) => {
+    if (change.isSuccess || change.isError) change.reset();
+    setForm((f) => ({ ...f, [key]: event.target.value }));
+  };
+
+  const submit = (event) => {
+    event.preventDefault();
+    const next = {};
+    if (!form.email.trim()) next.email = ['Enter the new email'];
+    if (!form.currentPassword) next.currentPassword = ['Enter your current password'];
+    setLocalErrors(next);
+    if (Object.keys(next).length) return;
+    change.mutate({ email: form.email.trim(), currentPassword: form.currentPassword }, { onSuccess: () => setForm(EMPTY_EMAIL) });
+  };
+
+  return (
+    <form className="form settings-form" onSubmit={submit} noValidate>
+      <div className="field">
+        <span className="field__label">Your email now</span>
+        <p className="settings-readonly">
+          {user.email}{' '}
+          <span className={`settings-tag${user.emailVerifiedAt ? ' settings-tag--ok' : ''}`}>
+            {user.emailVerifiedAt ? 'Confirmed' : 'Not confirmed yet'}
+          </span>
         </p>
+        <p className="field__hint">You can sign in with it or with your username.</p>
+      </div>
+
+      {change.isSuccess ? (
+        <FormAlert tone="info">Changed. We sent a link to {change.data.user.email}: open it to confirm the new address.</FormAlert>
+      ) : null}
+      <FormAlert>{change.isError && !change.error.issues?.length ? change.error.message : null}</FormAlert>
+
+      <Field label="New email" errors={errors.email}>
+        {(a11y) => (
+          <input {...a11y} className="input" type="email" autoComplete="email" value={form.email} onChange={set('email')} />
+        )}
+      </Field>
+      <Field label="Current password" errors={errors.currentPassword} hint="So nobody else can move your account.">
+        {(a11y) => (
+          <PasswordInput
+            {...a11y}
+            autoComplete="current-password"
+            value={form.currentPassword}
+            onChange={set('currentPassword')}
+          />
+        )}
+      </Field>
+      <div className="settings-actions">
+        <button type="submit" className="btn btn--primary" disabled={change.isPending}>
+          {change.isPending ? 'Changing email…' : 'Change email'}
+        </button>
       </div>
     </form>
   );
 }
 
-const THEMES = [
-  { value: 'system', label: 'Match this device' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-];
-
-function ThemePicker({ theme }) {
-  const setTheme = useSetSetting();
-  const name = useId();
+function LeaveIsland() {
+  const logout = useLogout();
   return (
-    <fieldset className="picker">
-      <legend className="field__label">Theme</legend>
-      <div className="theme-picker">
-        {THEMES.map((option) => (
-          <label key={option.value} className={`theme-option${theme === option.value ? ' theme-option--selected' : ''}`}>
-            <input
-              type="radio"
-              name={name}
-              value={option.value}
-              checked={theme === option.value}
-              onChange={() => setTheme.mutate({ theme: option.value })}
-            />
-            <span className={`theme-option__swatch theme-option__swatch--${option.value}`} aria-hidden="true" />
-            {option.label}
-          </label>
-        ))}
-      </div>
-      <p className="field__hint">Changes as you pick and is saved to your account.</p>
-      {setTheme.isError ? <FormAlert>Couldn't save the theme. {setTheme.error.message}</FormAlert> : null}
-    </fieldset>
-  );
-}
-
-const ACCENTS = [
-  { value: 'sage', label: 'Sage' },
-  { value: 'lavender', label: 'Lavender' },
-  { value: 'peach', label: 'Peach' },
-  { value: 'sky', label: 'Sky' },
-  { value: 'rose', label: 'Rose' },
-];
-
-/** The accent colours buttons and highlights, and your shirt on the island. */
-function AccentPicker({ accent }) {
-  const save = useSetSetting();
-  const name = useId();
-  const current = accent ?? 'sage';
-  return (
-    <fieldset className="picker">
-      <legend className="field__label">Accent colour</legend>
-      <div className="accent-picker">
-        {ACCENTS.map((option) => (
-          <label key={option.value} className={`accent-option${current === option.value ? ' accent-option--selected' : ''}`}>
-            <input
-              type="radio"
-              name={name}
-              value={option.value}
-              checked={current === option.value}
-              onChange={() => save.mutate({ accent: option.value })}
-            />
-            <span className="accent-option__swatch" style={{ background: SHIRT_COLOURS[option.value][0] }} aria-hidden="true" />
-            {option.label}
-          </label>
-        ))}
-      </div>
-      <div className="accent-preview" aria-hidden="true">
-        <img src={spriteUrl('personDown', 0, { accent: current })} alt="" draggable={false} />
-        <span className="btn btn--primary btn--small">A button</span>
-        <span className="accent-preview__chip">A highlight</span>
-      </div>
-      <p className="field__hint">Used for buttons and highlights, and for your shirt on the island.</p>
-      {save.isError ? <FormAlert>Couldn't save the colour. {save.error.message}</FormAlert> : null}
-    </fieldset>
+    <div className="settings-actions">
+      <button type="button" className="btn btn--secondary" onClick={() => logout.mutate()} disabled={logout.isPending}>
+        <span aria-hidden="true">🚪</span> {logout.isPending ? 'Signing out…' : 'Sign out'}
+      </button>
+    </div>
   );
 }
 
@@ -577,19 +649,32 @@ export function SettingsPage() {
 
   return (
     <section className="page settings">
+      <RoomHeader here="Settings" />
       <header className="page__header">
         <h1 className="page__title">Settings</h1>
       </header>
 
-      <SettingsSection title="You and your time">
-        <ProfileForm user={user} settings={settings} />
+      <SettingsSection id="profile" title="Your profile">
+        <div className="settings-stack">
+          <PersonaPicker persona={user.persona} />
+          <ProfileForm user={user} />
+        </div>
       </SettingsSection>
 
-      <SettingsSection title="Appearance">
-        <div className="settings-stack">
-          <ThemePicker theme={settings.theme} />
-          <AccentPicker accent={settings.accent} />
-        </div>
+      <SettingsSection id="email" title="Email" intro="Changing it sends a link to the new address to confirm it.">
+        <EmailForm user={user} />
+      </SettingsSection>
+
+      <SettingsSection
+        id="password"
+        title="Password"
+        intro="Changing it signs you out everywhere else, so it's also how to end a session you left open."
+      >
+        <PasswordForm email={user.email} />
+      </SettingsSection>
+
+      <SettingsSection id="time" title="Your time and letters">
+        <TimeForm settings={settings} />
       </SettingsSection>
 
       <SettingsSection id="companion" title="Your companion">
@@ -613,17 +698,14 @@ export function SettingsPage() {
       </SettingsSection>
 
       <SettingsSection
-        title="Password"
-        intro="Changing it signs you out everywhere else, so it's also how to end a session you left open."
-      >
-        <PasswordForm email={user.email} />
-      </SettingsSection>
-
-      <SettingsSection
         title="Your data"
         intro="Everything you've written, as one JSON file: entries with their moods and tags, your moods, letters (sealed ones too, in full) and these settings."
       >
         <ExportData timeZone={settings.timezone} />
+      </SettingsSection>
+
+      <SettingsSection id="leave" title="Leave the island" intro="Sign out on this browser. Everything stays here for next time.">
+        <LeaveIsland />
       </SettingsSection>
     </section>
   );

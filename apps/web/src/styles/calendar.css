@@ -23,8 +23,9 @@
   min-width: 0;
   padding: 16px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 3px solid var(--panel-edge);
+  border-radius: 10px;
+  box-shadow: 0 4px 0 var(--panel-shadow);
 }
 
 .calendar__bar {
@@ -274,8 +275,9 @@
   gap: 14px;
   padding: 18px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 3px solid var(--panel-edge);
+  border-radius: 10px;
+  box-shadow: 0 4px 0 var(--panel-shadow);
 }
 
 .day-panel__title {

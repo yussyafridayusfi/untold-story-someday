@@ -6,6 +6,7 @@ import { MoodSheet } from '../features/moods/MoodSheet.jsx';
 import { feltLine, lastFeltLine, moveId, usageShare } from '../features/moods/palette.js';
 import { useMoods, useReorderMoods, useUpdateMood } from '../features/moods/useMoods.js';
 import { todayIn } from '../lib/dates.js';
+import { RoomHeader } from '../components/RoomHeader.jsx';
 
 function MoodCard({ mood, index, count, maxUse, today, onMove, onEdit, drag }) {
   const updateMood = useUpdateMood();
@@ -153,6 +154,7 @@ export function MoodsPage() {
 
   return (
     <section className="page page--moods">
+      <RoomHeader place="paint" />
       <header className="page__header moods-header">
         <div>
           <p className="page__eyebrow">The paint shed</p>

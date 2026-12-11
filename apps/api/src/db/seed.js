@@ -36,6 +36,8 @@ export const publicUserColumns = {
   email: users.email,
   username: users.username,
   displayName: users.displayName,
+  bio: users.bio,
+  persona: users.persona,
   emailVerifiedAt: users.emailVerifiedAt,
   createdAt: users.createdAt,
 };

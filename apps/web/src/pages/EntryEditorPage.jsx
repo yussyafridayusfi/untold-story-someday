@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchP
 import { Field, FormAlert } from '../components/Form.jsx';
 import { KeepsakeNote } from '../components/KeepsakeNote.jsx';
 import { SectionError, SectionLoading } from '../components/QueryStatus.jsx';
+import { RoomHeader } from '../components/RoomHeader.jsx';
 import { companionOf } from '../features/companion/companions.js';
 import { EnergyBattery } from '../features/entries/EnergyBattery.jsx';
 import { PromptCard } from '../features/entries/PromptCard.jsx';
@@ -418,18 +419,17 @@ function EntryForm({ initialForm, initialEntry, editorKey, backTo, startDirty = 
   return (
     <section className="page page--editor">
       <div className="editor-bar">
-        <Link to={backTo.path} className="editor-bar__back">
-          {backTo.label}
-        </Link>
-        <p className={`save-status save-status--${status}`} role="status" aria-live="polite">
-          <span className="save-status__dot" aria-hidden="true" />
-          {statusText(status, lastSavedAt, errorMessage, now)}
-        </p>
-        {canSaveNow ? (
-          <button type="button" className="btn btn--secondary btn--small" onClick={() => saveRef.current()}>
-            Save now
-          </button>
-        ) : null}
+        <RoomHeader place={backTo.place} placeTo={backTo.path} here={entryIdRef.current ? 'A memory' : 'A new memory'}>
+          <p className={`save-status save-status--${status}`} role="status" aria-live="polite">
+            <span className="save-status__dot" aria-hidden="true" />
+            {statusText(status, lastSavedAt, errorMessage, now)}
+          </p>
+          {canSaveNow ? (
+            <button type="button" className="btn btn--secondary btn--small" onClick={() => saveRef.current()}>
+              Save now
+            </button>
+          ) : null}
+        </RoomHeader>
       </div>
 
       <header className="page__header">
@@ -556,8 +556,8 @@ function EntryForm({ initialForm, initialEntry, editorKey, backTo, startDirty = 
 /** Where "Back" goes: the calendar when the entry was opened from it, otherwise the journal list. */
 function backLink(from) {
   // Only in-app paths (state is set by our own links, but never trust it as a URL).
-  if (typeof from === 'string' && from.startsWith('/calendar')) return { path: from, label: 'Back to calendar' };
-  return { path: '/journal', label: 'Back to memories' };
+  if (typeof from === 'string' && from.startsWith('/calendar')) return { path: from, place: 'garden' };
+  return { path: '/journal', place: 'study' };
 }
 
 /** Loads the entry (or prepares a blank one), then hands it to the form. */
@@ -600,6 +600,7 @@ export function EntryEditorPage() {
   if (entry.isPending) {
     return (
       <section className="page">
+        <RoomHeader place="study" here="A memory" />
         <SectionLoading label="Opening entry" />
       </section>
     );
@@ -607,6 +608,7 @@ export function EntryEditorPage() {
   if (entry.isError) {
     return (
       <section className="page">
+        <RoomHeader place="study" here="A memory" />
         {entry.error.status === 404 ? (
           <div className="empty">
             <p className="empty__label">Entry not found</p>
