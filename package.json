@@ -20,9 +20,11 @@
     "dev:web": "npm run dev -w @untold/web",
     "build": "npm run build -w @untold/web",
     "backup": "bash scripts/backup.sh",
+    "screenshots": "node scripts/screenshots.mjs",
     "test": "npm run test -w apps/api && npm run test -w apps/web"
   },
   "devDependencies": {
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "playwright": "^1.66.0"
   }
 }

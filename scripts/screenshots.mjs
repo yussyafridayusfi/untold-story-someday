@@ -1,0 +1,73 @@
+// Takes the README's feature screenshots from the running app (npm run dev) into docs/images/.
+//
+//   SHOT_LOGIN=you SHOT_PASSWORD=... npm run screenshots
+//
+// Signs in with an account you choose (use one with a few memories, moods and letters so the pages
+// aren't empty) and only looks: the editors open as "new", which saves nothing until you type.
+// Optional: BASE_URL (default http://localhost:5173).
+import { mkdir } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+const BASE_URL = process.env.BASE_URL ?? 'http://localhost:5173';
+const { SHOT_LOGIN, SHOT_PASSWORD } = process.env;
+const OUT = new URL('../docs/images/', import.meta.url);
+
+if (!SHOT_LOGIN || !SHOT_PASSWORD) {
+  console.error('Set SHOT_LOGIN and SHOT_PASSWORD to the account to photograph.');
+  process.exit(1);
+}
+
+const DESKTOP = { width: 1280, height: 860 };
+const PHONE = { width: 390, height: 844 };
+
+// [file name, path, viewport]
+const SHOTS = [
+  ['island', '/', DESKTOP],
+  ['island-phone', '/', PHONE],
+  ['study', '/journal', DESKTOP],
+  ['entry-editor', '/journal/new', DESKTOP],
+  ['garden', '/calendar', DESKTOP],
+  ['paint-shed', '/moods', DESKTOP],
+  ['tower', '/letters', DESKTOP],
+  ['letter-editor', '/letters/new', DESKTOP],
+  ['phone-booth', '/calls', DESKTOP],
+  ['settings-profile', '/settings#profile', DESKTOP],
+];
+
+await mkdir(OUT, { recursive: true });
+const browser = await chromium.launch();
+
+async function settle(page) {
+  await page.waitForLoadState('networkidle');
+  // Fonts, the tile sheet and the island canvas draw a moment after the data arrives.
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(600);
+}
+
+try {
+  const context = await browser.newContext({ viewport: DESKTOP, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+
+  await page.goto(`${BASE_URL}/login`);
+  await settle(page);
+  await page.screenshot({ path: new URL('sign-in.png', OUT) });
+
+  await page.getByLabel('Username or email').fill(SHOT_LOGIN);
+  await page.getByLabel('Password', { exact: true }).fill(SHOT_PASSWORD);
+  await page.getByRole('button', { name: /sign in/i }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith('/login'));
+  if (new URL(page.url()).pathname === '/welcome') {
+    console.error('This account is still on the first-visit screen. Pick a companion in the app first.');
+    process.exit(1);
+  }
+
+  for (const [name, path, viewport] of SHOTS) {
+    await page.setViewportSize(viewport);
+    await page.goto(`${BASE_URL}${path}`);
+    await settle(page);
+    await page.screenshot({ path: new URL(`${name}.png`, OUT) });
+    console.log(`docs/images/${name}.png`);
+  }
+} finally {
+  await browser.close();
+}

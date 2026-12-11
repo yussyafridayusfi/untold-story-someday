@@ -1,6 +1,127 @@
 # untold story, someday
 
-A private, multi-user journal: daily entries tagged with a mood, a calendar of how your days felt, and letters to your future self.
+A private, multi-user journal that looks like a small pixel game. Each person gets their own island, **My little world**. They walk around it, a companion asks how they are, and each building on the island is a part of the journal: memories, a mood calendar, their emotions, letters to their future self, and recorded calls for hard moments.
+
+It's built to be gentle. There are no streaks and no "you missed a day". Quests are optional and reset quietly, and every heavy moment offers **Find support**.
+
+## Features
+
+Images are in [`docs/images/`](docs/images/). To take them again from the running app, see [Taking the screenshots](#taking-the-screenshots).
+
+### My little world (the island)
+
+![The island: houses with their signs, the HUD strip along the top and the companion's dialogue at the bottom](docs/images/island.png)
+
+- **A walkable pixel island.** To move, tap or click a spot, or use the arrow keys, WASD or the on-screen D-pad on phones. Walking up to a house's door offers to go in. The place buttons under the map do the same.
+- **Look around.** Drag to look around and pinch to zoom. On a computer you can also use ctrl + scroll, the − / + / "Whole island" buttons, or the `+` `-` `0` keys.
+- **The HUD strip** shows:
+  - your character, name and bio;
+  - how far through the year you are, and today's mood;
+  - the date, ⚙️ settings and 🚪 sign out;
+  - the optional ⭐ quests.
+- **The companion** (a cat or another animal, picked on the first visit) asks how you are in a scripted dialogue and saves your answer as a check-in.
+- **Under the map:** the last 14 days of moods and your newest memories.
+- **Celebrations** are small and respect reduced motion. Achievements add decorations to the island.
+
+<img src="docs/images/island-phone.png" alt="The island on a phone, close-up and following the person" width="300">
+
+### The study: Memory collection
+
+![The Memory collection: memory cards with mood-coloured tape, filtered by mood](docs/images/study.png)
+
+- Your memories, shown as a scrapbook of tilted cards with mood-coloured tape.
+- Search them, and filter them by mood.
+
+![The entry editor: a pinned question card, the mood grid, the energy battery and the save status beside the room signs](docs/images/entry-editor.png)
+
+- **The editor** has:
+  - a question card you can swap ("Show another") or skip ("Write freely");
+  - an emoji mood grid and an energy battery;
+  - saving on its own as you write, with the status shown beside the room signs.
+
+### The garden: Memory garden
+
+![The Memory garden: a month of flowers, seeds and plain soil, with the selected day's plot card](docs/images/garden.png)
+
+- A month calendar where each day shows how it went:
+  - a day with memories grows a flower in that day's main mood colour, bigger with more memories;
+  - a day with only check-ins shows a seed;
+  - an empty day is plain soil.
+- The plot card lists the day's memories and check-ins, and offers "Plant a memory for this day".
+
+### The paint shed: My emotions
+
+![My emotions: mood cards with emoji, usage bars and "Felt 9 times this past month"](docs/images/paint-shed.png)
+
+- Your moods as cards, each with its emoji, a usage bar, "Felt 9 times this past month" and "Last felt 3 days ago".
+- Add, edit and reorder them, with an emoji grid, colour swatches and a live preview.
+
+### The tower: Time capsule
+
+![The Time capsule: letters on shelves, ready to open, sealed with wax, opened, and a drafts tray](docs/images/tower.png)
+
+- Letters to your future self sit on shelves: ready to open (glowing), sealed with wax ("opens in 11 months"), opened, and a drafts tray.
+- On its day, a letter opens in the app. It's also emailed to you if you chose "Email it to me".
+
+![The letter editor: writing-prompt chips, the date it opens and "Email it to me"](docs/images/letter-editor.png)
+
+- **The letter editor** saves drafts on its own, offers writing-prompt chips, and lets you pick the day the letter opens.
+
+### The phone booth: Calls you may need
+
+![Calls you may need: a field of pixel treasure chests, one open with a call card](docs/images/phone-booth.png)
+
+- A field of treasure chests. Opening one rings a recorded call ("{caller} is calling…"), and nothing plays until you answer.
+- People can add up to 10 calls of their own from a Google Drive link.
+- The page says these are recordings, not a live line, and "Find support" is always there.
+
+### Settings and profile
+
+![Settings: Your profile with the 8 pixel characters, name, username and bio](docs/images/settings-profile.png)
+
+- **Your profile:**
+  - pick one of 8 pixel characters (it's you on the island);
+  - your name, username and a bio of up to 280 characters.
+- **Your account:** change your email (the new address needs confirming) or your password, and set your time zone.
+- **Your companion:** its kind and name, plus switches for quests and celebrations.
+- **Support and data:**
+  - a person you trust, shown in Find support;
+  - your achievements, as badges;
+  - download all your data as JSON;
+  - sign out ("Leave the island").
+
+### Signing in
+
+![The sign-in page](docs/images/sign-in.png)
+
+- Sign in with a username or an email. New accounts confirm their email by link.
+- You're signed out automatically when idle, after a warning.
+
+### Taking the screenshots
+
+The images come from the real app, signed in as an account you choose. Use one with a few memories, moods and letters, and a companion already picked. The script only looks: it doesn't save anything.
+
+1. Install the browser once: `npm install`, then `npx playwright install chromium`.
+2. Start the app: `npm run dev`.
+3. In a second terminal, run the script.
+
+   PowerShell:
+   ```powershell
+   $env:SHOT_LOGIN='you'; $env:SHOT_PASSWORD='...'; npm run screenshots
+   ```
+
+   Git Bash or another Unix shell:
+   ```bash
+   SHOT_LOGIN=you SHOT_PASSWORD=... npm run screenshots
+   ```
+
+It writes `docs/images/*.png`: every page at 1280×860, and the island again at phone size (390×844). Set `BASE_URL` if the web app isn't on `http://localhost:5173`.
+
+## How it's built
+
+- **API** (`apps/api`): Express 5, Drizzle ORM on Postgres, Zod validation, bcrypt passwords and a JWT session in an httpOnly cookie. Tests use `node --test` against a real database.
+- **Web** (`apps/web`): React 19, Vite, React Router, TanStack Query and plain CSS. The island is a canvas of CC0 pixel tiles (Kenney's Tiny Town) with sprites drawn in code. Tests use Vitest.
+- **Hosting:** one free Render service, with Neon for Postgres, Brevo for email and cron-job.org for the letter scheduler (see [Deploy](#deploy-free)).
 
 Monorepo:
 
@@ -10,6 +131,7 @@ untold-story-someday/
 │  ├─ api/                    Express (ES modules) + Drizzle + Postgres
 │  │  ├─ drizzle/             generated SQL migrations (drizzle-kit)
 │  │  ├─ drizzle.config.js
+│  │  ├─ test/                integration tests (node --test)
 │  │  └─ src/
 │  │     ├─ index.js          server start + graceful shutdown
 │  │     ├─ app.js            helmet, CORS, JSON, cookies, routes under /api; serves the web build in production
@@ -20,11 +142,13 @@ untold-story-someday/
 │  │     └─ routes/           one file per area; internal.js for the scheduler
 │  └─ web/                    React + Vite + React Router + TanStack Query
 │     └─ src/
-│        ├─ features/auth/    hooks, password rules, idle sign-out
-│        ├─ components/       app shell + sidebar, auth gates, form parts
-│        ├─ pages/
-│        └─ styles/index.css  design tokens (light + dark)
-├─ scripts/backup.sh          pg_dump to backups/<db>_<date>.dump
+│        ├─ features/         island (map, camera, sprites), companion, entries, calendar, moods,
+│        │                    letters, calls, settings, profile (personas), progress, auth
+│        ├─ components/       app layout, room signs, auth gates, form parts, Find support
+│        ├─ pages/            one page per room
+│        └─ styles/           index.css (the parchment palette and shared pieces), one file per room
+├─ docs/                      PLAN.md, implementation-timeline/, images/
+├─ scripts/                   backup.sh (pg_dump), screenshots.mjs (README images)
 ├─ docker-compose.yml         Postgres 17
 └─ .env.example               one env file for compose, API and Vite
 ```
