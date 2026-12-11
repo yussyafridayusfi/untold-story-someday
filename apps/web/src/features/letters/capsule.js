@@ -13,11 +13,43 @@ export const WRITING_PROMPTS = [
   'Please be gentle with yourself about',
 ];
 
+/**
+ * Phases in which a letter's day has come, so it can be opened. sending / sent / failed only say
+ * what happened to its email copy; the letter opens here in all of them.
+ */
+export const UNLOCKED_PHASES = ['due', 'sending', 'sent', 'failed'];
+export const isUnlocked = (letter) => UNLOCKED_PHASES.includes(letter?.phase);
+
 /** Which shelf of the tower a letter sits on. */
 export function shelfOf(letter) {
-  if (letter.phase === 'draft' || letter.phase === 'failed') return 'drafts';
-  if (letter.phase === 'due' || letter.phase === 'sent') return letter.openedAt ? 'opened' : 'ready';
-  return 'sealed'; // scheduled, sealed (last 24 hours) and sending
+  if (letter.phase === 'draft') return 'drafts';
+  if (isUnlocked(letter)) return letter.openedAt ? 'opened' : 'ready';
+  return 'sealed'; // scheduled, and sealed (last 24 hours)
+}
+
+/**
+ * Where a new letter is emailed unless the writer changes it: "Send letters to" from Settings (filled
+ * in with the account's email at sign-up). The account's own address only counts once it's confirmed;
+ * another address picked in Settings is used as it is. Null: the letter only opens here in the tower.
+ */
+export function defaultRecipient(user, settings) {
+  const chosen = settings?.defaultLetterEmail;
+  if (!chosen) return null;
+  const own = user?.email && chosen.toLowerCase() === user.email.toLowerCase();
+  if (own && !user.emailVerifiedAt) return null;
+  return chosen;
+}
+
+/**
+ * What happened to an unlocked letter's email copy, or null when it has none. Never the error
+ * itself: a failed email is only ever "it's here anyway".
+ */
+export function emailLine(letter, ownEmail) {
+  if (!isUnlocked(letter) || !letter.recipientEmail) return null;
+  const to = !ownEmail || letter.recipientEmail.toLowerCase() === ownEmail.toLowerCase() ? 'your email' : letter.recipientEmail;
+  if (letter.phase === 'sent') return `Sent to ${to}`;
+  if (letter.phase === 'failed') return "Couldn't email it, but it's here";
+  return `On its way to ${to}`; // due (waiting for the next run) or sending
 }
 
 const time = (iso) => (iso ? new Date(iso).getTime() : 0);

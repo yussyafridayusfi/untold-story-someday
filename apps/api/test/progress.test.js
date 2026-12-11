@@ -186,6 +186,11 @@ describe('time capsule', () => {
       .where(eq(letters.id, draft.id));
 
     assert.equal((await alice.get('/home')).json.lettersReady, 1);
+    // Still waiting on the island after its email copy went out, or couldn't.
+    for (const status of ['sent', 'failed']) {
+      await db.update(letters).set({ status }).where(eq(letters.id, draft.id));
+      assert.equal((await alice.get('/home')).json.lettersReady, 1, status);
+    }
     const opened = await alice.post(`/letters/${draft.id}/open`);
     assert.equal(opened.status, 200, JSON.stringify(opened.json));
     assert.equal(opened.json.body, 'Dear me');

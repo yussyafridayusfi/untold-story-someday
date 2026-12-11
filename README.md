@@ -12,12 +12,12 @@ untold-story-someday/
 │  │  ├─ drizzle.config.js
 │  │  └─ src/
 │  │     ├─ index.js          server start + graceful shutdown
-│  │     ├─ app.js            helmet, CORS, JSON, cookies, routes
+│  │     ├─ app.js            helmet, CORS, JSON, cookies, routes under /api; serves the web build in production
 │  │     ├─ config.js         env validation (Zod)
 │  │     ├─ db/               schema.js, pool, signup seed (default moods)
-│  │     ├─ lib/              session (JWT cookie), password (bcrypt), validators
+│  │     ├─ lib/              session (JWT cookie), password (bcrypt), validators, mailer, letterDelivery
 │  │     ├─ middleware/       requireAuth, validate, rate limits, error handler
-│  │     └─ routes/           auth.js
+│  │     └─ routes/           one file per area; internal.js for the scheduler
 │  └─ web/                    React + Vite + React Router + TanStack Query
 │     └─ src/
 │        ├─ features/auth/    hooks, password rules, idle sign-out
@@ -125,7 +125,7 @@ npm run dev:api      # http://localhost:4000
 npm run dev:web      # http://localhost:5173
 ```
 
-Open <http://localhost:5173> and create an account. Check the API with <http://localhost:4000/health>: it returns `{ "ok": true }` when the database is reachable.
+Open <http://localhost:5173> and create an account. Check the API with <http://localhost:4000/health> (or `/api/health`): it returns `{ "ok": true }` when the database is reachable.
 
 ### Troubleshooting
 
@@ -133,7 +133,7 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 - **`password authentication failed for user "postgres"`**: the password in `DATABASE_URL` doesn't match your local Postgres. If the password contains `@`, `:`, `/` or `#`, URL-encode it in `DATABASE_URL`.
 - **`database "untold" does not exist`**: run the `CREATE DATABASE` command from step 3.
 - **`ECONNREFUSED ...:5432`**: Postgres isn't running. On Windows, start the `postgresql-x64-<version>` service from Services.
-- **Requests fail with CORS errors in the browser**: `WEB_ORIGIN` must match the URL the web app runs on (default `http://localhost:5173`), and `VITE_API_URL` must point at the API. Restart `npm run dev` after editing `.env`.
+- **Requests fail with CORS errors in the browser**: `WEB_ORIGIN` must match the URL the web app runs on (default `http://localhost:5173`), and `VITE_API_URL` must be the API's address without `/api` (default `http://localhost:4000`; the app adds `/api` itself). Restart `npm run dev` after editing `.env`.
 - **`npm run backup`** needs bash (Git Bash on Windows) and, for a local database, `pg_dump` on your `PATH`.
 
 ### Database scripts
@@ -155,9 +155,11 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 - **Passwords** need at least 10 characters with a lowercase letter, an uppercase letter, a number and a symbol (max 72 bytes, bcrypt's limit). They're hashed with bcrypt (cost 12). The sign-up form shows the rules as a live checklist, and the API enforces the same rules.
 - **Sessions** are a JWT in an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production) and expire after **5 minutes of inactivity** (`SESSION_MINUTES`). Every API call slides the expiry forward. The web app warns you in the last minute ("Stay signed in"), then signs you out and says why. Whatever the activity, a session ends **12 hours after sign-in** (`SESSION_MAX_HOURS`), so a stolen cookie can't be kept alive forever.
 - **Changing your password** (Settings) needs the current one, keeps you signed in on that browser, and signs out every other browser: the token carries the account's `session_version`, which the change bumps, and every authenticated request checks it.
-- `/auth` routes are rate-limited: 10 failed sign-ins per 15 minutes, 10 failed password changes per 15 minutes, 10 sign-ups per hour, 5 confirmation-email resends per 15 minutes, 300 requests per 15 minutes overall (per IP). Behind a reverse proxy, set `TRUST_PROXY` so limits see real client IPs.
+- `/auth` routes are rate-limited: 10 failed sign-ins per 15 minutes, 10 failed password changes per 15 minutes, 10 sign-ups per hour, 5 confirmation-email resends per 15 minutes, 300 requests per 15 minutes overall (per IP). Behind a reverse proxy, set `TRUST_PROXY` so limits see real client IPs. In production it defaults to `1` (one proxy, as on Render).
 
 ## API
+
+Every path below lives under **`/api`**: `POST /auth/login` is `POST /api/auth/login`. That way no API route can clash with a page of the app (`/letters/:id` is both), which matters once one server serves both. `/health` also answers at the root.
 
 | Method | Path | Notes |
 | --- | --- | --- |
@@ -193,17 +195,77 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 | GET | `/letters` | your letters without bodies, each with `phase`, `lockAt`, `canEdit`, `canSchedule`, `canCancel`, `canDelete`, `sealed` |
 | GET | `/letters/:id` | one letter; `body` is `null` while it is sealed. Once its day has come it also carries `writtenOn` (the day it was written, in the user's time zone) and `writtenMood` (`{ id, name, emoji, color }`, the mood felt most in entries and check-ins from 3 days before to 3 days after, or `null`) |
 | POST | `/letters` | `{ subject?, body?, recipientEmail?, deliverAt? }` → 201 draft |
-| PATCH | `/letters/:id` | same fields; a draft any time, a scheduled letter only until 24 hours before `deliverAt` (409 after); never once sent |
-| POST | `/letters/:id/schedule` | seals a draft; needs a body and a future `deliverAt` (the email is optional) |
-| POST | `/letters/:id/open` | once its day has come: records the first `openedAt` and returns the letter, with `writtenOn` and `writtenMood`; 409 before then |
+| PATCH | `/letters/:id` | same fields; a draft any time, a scheduled letter only until 24 hours before `deliverAt` (409 after); never once its day has come |
+| POST | `/letters/:id/schedule` | seals a draft; needs a body and a future `deliverAt`. With a `recipientEmail` a copy is emailed on the day; without one it only opens in the app |
+| POST | `/letters/:id/open` | once its day has come (`due`, `sending`, `sent` or `failed`): records the first `openedAt` and returns the letter, with `writtenOn` and `writtenMood`; 409 before then |
 | POST | `/letters/:id/cancel` | a scheduled letter goes back to a draft |
 | DELETE | `/letters/:id` | 204; anything except a letter being sent |
+| POST | `/internal/letters/deliver` | for the scheduler, not people: needs `Authorization: Bearer <CRON_SECRET>`, and anything else (or no `CRON_SECRET` set) is a 404. Emails up to 20 due letters → `{ sent, retried, failed }` |
 
 Tags are stored lowercased without a leading `#` (at most 10 per entry, 30 characters each). An archived mood stays on entries that already have it but can't be newly picked. Search (`q`) matches title or text, case-insensitive, with `%` and `_` taken literally.
 
-A letter's `phase` is one of `draft`, `scheduled` (still editable), `sealed` (inside the last 24 hours; body hidden), `due` (the date has passed, so it opens in the app, read-only), `sending`, `sent` or `failed`. `deliverAt` is an ISO time with an offset; the web app reads and writes it in the time zone from the user's settings.
+A letter's `phase` is one of `draft`, `scheduled` (still editable), `sealed` (inside the last 24 hours; body hidden), `due` (the date has passed, so it opens in the app, read-only, and waits for the next email run if it has a recipient), `sending`, `sent` or `failed`. The last three only describe the email copy: the letter opens in the app in all of them, and the email error is never sent to the client.
+
+**Letter emails** (`apps/api/src/lib/letterDelivery.js`): each run first puts letters left in `sending` for over 15 minutes back in the queue (a run that died), then claims up to 20 due letters with a recipient in one `UPDATE … FOR UPDATE SKIP LOCKED`, so two runs never send the same letter. Each is emailed ("A letter from you, written on Friday, 11 December 2026", the letter, and a link to it in the app). Success sets `sent` and `sent_at`; a failure saves `last_error` and tries again on the next run, up to 5 tries, then stops at `failed`. Only counts are logged, never letter text or addresses. In the app, "Email it to me" is on for new letters once the account's email is confirmed (the address from Settings → "Send letters to"); with an unconfirmed email it is off, with a hint to confirm it. Any other address can be typed in.
+
+To try it locally: set `CRON_SECRET` in `.env` (32+ characters), restart the API, seal a letter a few minutes ahead, wait, then run `curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:4000/api/internal/letters/deliver`. With `SMTP_HOST` empty, the email is printed in the API terminal. `deliverAt` is an ISO time with an offset; the web app reads and writes it in the time zone from the user's settings.
 
 Errors are JSON: `{ error }`, plus `issues: [{ path, message }]` for validation failures (400).
+
+## Deploy (free)
+
+One free **Render** web service runs the API, which also serves the built web app, so the site and its API share one address and the session cookie stays first-party (`Secure`, `SameSite=Lax`). Postgres is on **Neon**, email goes through **Brevo** SMTP, and **cron-job.org** calls the letter job every 15 minutes. None of these needs a paid plan or a stored card. Free tiers change, so check each one's limits before you start.
+
+| Piece | Service (free tier) | Notes |
+| --- | --- | --- |
+| Web app and API | Render web service | Sleeps after about 15 idle minutes; the first visit after that takes about 30–60 s |
+| Database | Neon Postgres (0.5 GB) | Doesn't expire (Render's free Postgres is deleted after 30 days) |
+| Email | Brevo SMTP (about 300 emails a day) | A Gmail app password works too |
+| Scheduler | cron-job.org | A free server can't run timers while asleep; the call also wakes it |
+
+### 1. Database (Neon)
+
+Create a project and copy its connection string. Keep `?sslmode=require` at the end. That's your `DATABASE_URL`. The tables are created by the start command below.
+
+### 2. Email (Brevo)
+
+Create an account, add and verify the sender address you'll send from (Senders), and create an SMTP key (SMTP & API). You'll need the SMTP login and key: host `smtp-relay.brevo.com`, port `587`.
+
+### 3. Web service (Render)
+
+New → Web Service → this repository, runtime Node, free instance type.
+
+- **Build command:** `npm ci --include=dev && npm run build -w apps/web`
+  (`--include=dev` because `NODE_ENV=production` would otherwise skip Vite and drizzle-kit, which the build and migrations need.)
+- **Start command:** `npm run db:migrate -w apps/api && npm start -w apps/api`
+- **Health check path:** `/health`
+- **Environment:**
+
+| Variable | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `NODE_VERSION` | `22` |
+| `DATABASE_URL` | the Neon connection string, with `sslmode=require` |
+| `JWT_SECRET` | 48 random bytes: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `APP_URL` | `https://<name>.onrender.com` (where links in emails point) |
+| `SMTP_HOST` / `SMTP_PORT` | `smtp-relay.brevo.com` / `587` |
+| `SMTP_USER` / `SMTP_PASS` | your Brevo SMTP login / SMTP key |
+| `MAIL_FROM` | `untold story, someday <you@your-verified-sender>` |
+| `CRON_SECRET` | another long random string (same command as `JWT_SECRET`) |
+
+Leave `VITE_API_URL` and `WEB_ORIGIN` unset: the app then calls its own address. `TRUST_PROXY` defaults to `1` in production, which suits Render. Production refuses to start without `SMTP_HOST` or `CRON_SECRET`, or with the example `JWT_SECRET`.
+
+Once it's live, open `https://<name>.onrender.com/health` (`{ "ok": true }`), then sign up. The confirmation email should arrive through Brevo.
+
+### 4. Scheduler (cron-job.org)
+
+Create a cron job:
+
+- **URL:** `https://<name>.onrender.com/api/internal/letters/deliver`
+- **Method:** `POST`, with the header `Authorization: Bearer <CRON_SECRET>`
+- **Schedule:** every 15 minutes
+
+A call that hits a sleeping server may time out while it wakes up. That's fine: the server is awake for the next call, and letters wait until they're sent. To check, seal a letter about 20 minutes ahead and wait for it to arrive. The job's history in cron-job.org shows `{ "sent": 1, … }`.
 
 ## Security rules every route follows
 
@@ -225,9 +287,11 @@ Errors are JSON: `{ error }`, plus `issues: [{ path, message }]` for validation 
 10. **The paint shed** (done): **My emotions** as cards, each with its emoji on a tinted circle, a usage bar, "Felt 9 times this past month" and "Last felt 3 days ago". Reorder with ↑/↓ or by dragging. Adding and editing happen in a side sheet (a bottom sheet on phones) with a curated emoji grid, soft colour swatches plus a custom colour, and a live preview chip
 11. **The tower** (done): the **Time capsule**. Letters sit on shelves: "Ready to open" glows, "Sealed" carries a wax seal and "opens in 11 months", "Opened", and a small drafts tray. Drafts save on their own like journal entries, and writing-prompt chips start a paragraph. The email is optional. Breaking the seal unfolds the letter (instant under reduced motion) under "Written on … · 6 months ago · you were feeling anxious that week", with "Find support" when that week was heavy. Every building on the island now has a sign with its name and what's inside
 12. **Settings** (done): theme plus an accent colour (sage, lavender, peach, sky, rose) that recolours buttons, highlights and your shirt on the island, in light and dark; your companion's kind and name, and switches for its greeting, the daily quests and celebrations; an optional person you trust, shown in "Find support" (`/settings#support` lands there); and **Your collection**, every achievement as a badge with what it added to the island. Ones not found yet are soft dashed outlines with a gentle hint, with no locks or percentages
-13. **Letters by email, and free deployment** (next)
+13. **Letters by email, and free deployment** (done): "Email it to me" on letters (on by default once your email is confirmed); a delivery job that a free scheduler calls every 15 minutes, which claims letters safely, retries failures up to 5 times and recovers stuck sends; "Sent to your email" or "Couldn't email it, but it's here" in the Time capsule, and the letter opens on its day either way. The API moved under `/api` and serves the built web app in production, so one free Render service hosts both (see **Deploy**)
+14. **A slimmer, island-themed menu** (next)
 
 
 ## Not built yet
 
-- **Email delivery for letters.** Letters get a `deliver_at` and a `status`, but no worker or scheduler sends them. TODO: a worker that picks `status = 'scheduled' AND deliver_at <= now()` (indexed by `letters_status_deliver_at_idx`), marks it `sending`, sends, then `sent` or `failed` with `attempts` and `last_error`.
+- **Phase 14**: a slimmer, island-themed menu. **Phase 15**: "Calls you may need" (treasure chests with voice messages).
+- Letter emails are sent to whatever address is on the letter. Only the account's own address is checked (by the confirmation link); another address isn't asked to confirm first.

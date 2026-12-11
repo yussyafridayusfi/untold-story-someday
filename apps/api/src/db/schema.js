@@ -145,12 +145,15 @@ export const letters = pgTable(
     attempts: integer('attempts').notNull().default(0),
     lastError: text('last_error'),
     sentAt: timestamp('sent_at', { withTimezone: true }),
+    // When the delivery job claimed the letter (status 'sending'), so a run that died mid-send can be
+    // told apart from one still working and its letters put back after 15 minutes.
+    sendingAt: timestamp('sending_at', { withTimezone: true }),
     // First time the owner opened the letter in the app after it unlocked.
     openedAt: timestamp('opened_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
-    // For the (future) delivery worker: "scheduled letters due before now".
+    // For the delivery job (lib/letterDelivery.js): "scheduled letters due before now".
     index('letters_status_deliver_at_idx').on(t.status, t.deliverAt),
     // For per-user lists and the calendar.
     index('letters_user_id_deliver_at_idx').on(t.userId, t.deliverAt),

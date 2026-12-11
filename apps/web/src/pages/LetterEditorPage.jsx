@@ -4,7 +4,16 @@ import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'rea
 import { Field, FormAlert } from '../components/Form.jsx';
 import { SectionError, SectionLoading } from '../components/QueryStatus.jsx';
 import { SupportSheet } from '../components/SupportSheet.jsx';
-import { WRITING_PROMPTS, insertPrompt, isHeavyMemory, opensLine, writtenLine } from '../features/letters/capsule.js';
+import {
+  WRITING_PROMPTS,
+  defaultRecipient,
+  emailLine,
+  insertPrompt,
+  isHeavyMemory,
+  isUnlocked,
+  opensLine,
+  writtenLine,
+} from '../features/letters/capsule.js';
 import {
   letterKeys,
   useCancelLetter,
@@ -25,6 +34,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const formFromLetter = (letter, timeZone) => ({
   subject: letter.subject ?? '',
   body: letter.body ?? '',
+  emailIt: Boolean(letter.recipientEmail),
   recipientEmail: letter.recipientEmail ?? '',
   deliverLocal: letter.deliverAt ? isoToZonedInput(letter.deliverAt, timeZone) : '',
 });
@@ -32,15 +42,16 @@ const formFromLetter = (letter, timeZone) => ({
 const toBody = (form, timeZone) => ({
   subject: form.subject,
   body: form.body,
-  recipientEmail: form.recipientEmail.trim() || null,
+  // Switched off, the address stays in the form (switching back brings it back) but isn't saved.
+  recipientEmail: (form.emailIt && form.recipientEmail.trim()) || null,
   deliverAt: form.deliverLocal ? zonedInputToIso(form.deliverLocal, timeZone) : null,
 });
 
 /** What any save needs: a well-formed email if one is given. */
 function draftErrors(form) {
   const errors = {};
-  if (form.recipientEmail.trim() && !EMAIL.test(form.recipientEmail.trim())) {
-    errors.recipientEmail = ['Enter a valid email address, or leave it empty'];
+  if (form.emailIt && form.recipientEmail.trim() && !EMAIL.test(form.recipientEmail.trim())) {
+    errors.recipientEmail = ['Enter a valid email address, or turn off email'];
   }
   if (form.subject.length > 200) errors.subject = ['Subject must be at most 200 characters'];
   return errors;
@@ -50,6 +61,7 @@ function draftErrors(form) {
 function scheduleErrors(form, timeZone) {
   const errors = draftErrors(form);
   if (!form.body.trim()) errors.body = ['Write something before sealing the letter'];
+  if (form.emailIt && !form.recipientEmail.trim()) errors.recipientEmail = ['Add the address to send it to, or turn off email'];
   if (!form.deliverLocal) errors.deliverAt = ['Pick the day it should open'];
   else if (new Date(zonedInputToIso(form.deliverLocal, timeZone)) <= new Date()) errors.deliverAt = ['Pick a time in the future'];
   return errors;
@@ -121,7 +133,7 @@ function PromptChips({ onPick }) {
 
 // ---------- Writing (a draft, or a sealed letter opened to change) ----------
 
-function LetterForm({ letter, timeZone, onClose, focusBody }) {
+function LetterForm({ letter, user, settings, timeZone, onClose, focusBody }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const isScheduled = letter.status === 'scheduled';
@@ -169,6 +181,15 @@ function LetterForm({ letter, timeZone, onClose, focusBody }) {
     }
   };
   const update = (key) => (event) => edit({ [key]: event.target.value });
+  // Turning email on fills in the usual address when the field is empty; it can still be changed.
+  const toggleEmail = (event) => {
+    const on = event.target.checked;
+    edit({
+      emailIt: on,
+      ...(on && !form.recipientEmail.trim() && { recipientEmail: defaultRecipient(user, settings) ?? '' }),
+    });
+  };
+  const emailConfirmed = Boolean(user?.emailVerifiedAt);
 
   const save = useCallback(async () => {
     if (!autosave || saving.current || done.current) return;
@@ -396,22 +417,35 @@ function LetterForm({ letter, timeZone, onClose, focusBody }) {
             />
           )}
         </Field>
-        <Field
-          label="Email (optional)"
-          errors={errors.recipientEmail}
-          hint="Letters open here in the tower on their day. Email copies come later."
-        >
-          {(props) => (
-            <input
-              {...props}
-              type="email"
-              className="input"
-              value={form.recipientEmail}
-              onChange={update('recipientEmail')}
-              autoComplete="email"
-            />
-          )}
-        </Field>
+        <div className="letter-form__email">
+          <label className="switch-row">
+            <input type="checkbox" role="switch" className="switch" checked={form.emailIt} onChange={toggleEmail} />
+            <span className="switch-row__text">
+              <span className="switch-row__label">Email it to me</span>
+              <span className="field__hint">
+                {form.emailIt
+                  ? 'A copy arrives by email on its day.'
+                  : emailConfirmed
+                    ? 'It opens here in the tower on its day.'
+                    : 'It opens here in the tower. Confirm your email to also get it by mail.'}
+              </span>
+            </span>
+          </label>
+          {form.emailIt ? (
+            <Field label="Send it to" errors={errors.recipientEmail}>
+              {(props) => (
+                <input
+                  {...props}
+                  type="email"
+                  className="input"
+                  value={form.recipientEmail}
+                  onChange={update('recipientEmail')}
+                  autoComplete="email"
+                />
+              )}
+            </Field>
+          ) : null}
+        </div>
       </div>
 
       <PromptChips onPick={pickPrompt} />
@@ -489,7 +523,7 @@ function SealedLetter({ letter, timeZone, onOpen }) {
         <dl className="envelope__facts">
           <div>
             <dt>Email</dt>
-            <dd>{letter.recipientEmail}</dd>
+            <dd>A copy goes to {letter.recipientEmail} on its day.</dd>
           </div>
         </dl>
       ) : null}
@@ -523,14 +557,16 @@ function SealedLetter({ letter, timeZone, onOpen }) {
 
 // ---------- Ready to open ----------
 
-function ReadyLetter({ letter, onOpened }) {
+function ReadyLetter({ letter, ownEmail, onOpened }) {
   const open = useOpenLetter();
+  const emailed = emailLine(letter, ownEmail);
   return (
     <div className="envelope envelope--ready">
       <EnvelopeArt state="ready" size="large" />
       <p className="envelope__label">{letter.subject || 'A letter from past you'}</p>
       <p className="envelope__date">Written {relativeTime(letter.createdAt)}</p>
       <p className="envelope__note">Its day has come. Open it whenever you're ready.</p>
+      {emailed ? <p className="envelope__email">{emailed}</p> : null}
       {open.isError ? <FormAlert>Couldn't open it. {open.error.message}</FormAlert> : null}
       <div className="panel__actions envelope__actions">
         <button
@@ -548,7 +584,7 @@ function ReadyLetter({ letter, onOpened }) {
 
 // ---------- Opened ----------
 
-function OpenedLetter({ letter, unfold, onFindSupport }) {
+function OpenedLetter({ letter, ownEmail, unfold, onFindSupport }) {
   const navigate = useNavigate();
   const remove = useDeleteLetter();
   const headingRef = useRef(null);
@@ -568,6 +604,7 @@ function OpenedLetter({ letter, unfold, onFindSupport }) {
       ) : null}
       <article className="opened-letter" aria-labelledby="opened-letter-title">
         <p className="opened-letter__meta">{writtenLine(letter)}</p>
+        {emailLine(letter, ownEmail) ? <p className="opened-letter__email">{emailLine(letter, ownEmail)}</p> : null}
         <h2 id="opened-letter-title" className="opened-letter__subject" ref={headingRef} tabIndex={-1}>
           {letter.subject || 'Untitled letter'}
         </h2>
@@ -600,7 +637,7 @@ function OpenedLetter({ letter, unfold, onFindSupport }) {
 export function LetterEditorPage() {
   const { letterId } = useParams();
   const location = useLocation();
-  const { settings } = useOutletContext();
+  const { user, settings } = useOutletContext();
   const timeZone = settings?.timezone ?? 'UTC';
   const letter = useLetter(letterId);
   const [editing, setEditing] = useState(false);
@@ -638,8 +675,8 @@ export function LetterEditorPage() {
 
   const data = letter.data;
   const info = letterStatus(data, timeZone);
-  const writable = data.phase === 'draft' || data.phase === 'failed' || (data.phase === 'scheduled' && editing);
-  const unlocked = data.phase === 'due' || data.phase === 'sent';
+  const writable = data.phase === 'draft' || (data.phase === 'scheduled' && editing);
+  const unlocked = isUnlocked(data);
 
   let view;
   if (writable) {
@@ -647,15 +684,24 @@ export function LetterEditorPage() {
       <LetterForm
         key={`${data.id}-${data.status}-${editing}`}
         letter={data}
+        user={user}
+        settings={settings}
         timeZone={timeZone}
         onClose={() => setEditing(false)}
         focusBody={Boolean(location.state?.justCreated) || editing}
       />
     );
   } else if (unlocked && !data.openedAt) {
-    view = <ReadyLetter letter={data} onOpened={() => setJustOpened(true)} />;
+    view = <ReadyLetter letter={data} ownEmail={user?.email} onOpened={() => setJustOpened(true)} />;
   } else if (unlocked) {
-    view = <OpenedLetter letter={data} unfold={justOpened} onFindSupport={() => setSupportOpen(true)} />;
+    view = (
+      <OpenedLetter
+        letter={data}
+        ownEmail={user?.email}
+        unfold={justOpened}
+        onFindSupport={() => setSupportOpen(true)}
+      />
+    );
   } else {
     view = <SealedLetter letter={data} timeZone={timeZone} onOpen={() => setEditing(true)} />;
   }

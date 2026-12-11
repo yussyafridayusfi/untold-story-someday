@@ -9,11 +9,10 @@ import { emailSchema, uuidParam } from '../lib/validators.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validate } from '../middleware/validate.js';
 
-// TODO(email delivery, Phase 13): nothing sends these. A future worker would pick
-// `status = 'scheduled' AND deliver_at <= now()` (index letters_status_deliver_at_idx), set `sending`,
-// send, then set `sent` (sent_at) or `failed` (attempts, last_error). Only letters with a recipient
-// would be emailed: every scheduled letter unlocks here in the app (the time capsule) once its time
-// has passed, and POST /:id/open records the first opening.
+// Email copies: lib/letterDelivery.js (run by POST /api/internal/letters/deliver) emails scheduled
+// letters that have a recipient once their time comes, moving them through sending -> sent (or failed
+// after MAX_ATTEMPTS). Every letter opens here in the app on its day either way, and
+// POST /:id/open records the first opening.
 
 const router = Router();
 router.use(requireAuth);
@@ -26,11 +25,13 @@ const MAX_YEARS_AHEAD = 50;
 
 /**
  * Everything the client may do with a letter, decided here so the UI and API never disagree.
- * - draft / failed: fully editable.
+ * - draft: fully editable.
  * - scheduled, more than 24h before delivery: editable ("still open").
  * - scheduled, within 24h: sealed, body hidden, read-only. Cancelling is still allowed.
- * - scheduled, delivery time passed: "due". No email goes out yet, so it opens here, read-only.
- * - sending / sent: read-only (only reachable once a delivery worker exists).
+ * - scheduled, delivery time passed: "due". It opens here, read-only, and waits for the email job if
+ *   it has a recipient.
+ * - sending / sent / failed: the email is on its way, went out, or couldn't be sent. The letter's day
+ *   has come in every case, so all three open here, read-only.
  */
 export function letterRules(row, now = new Date()) {
   const deliverAt = row.deliverAt ? new Date(row.deliverAt) : null;
@@ -41,13 +42,13 @@ export function letterRules(row, now = new Date()) {
   if (scheduled && deliverAt <= now) phase = 'due';
   else if (scheduled && now >= lockAt) phase = 'sealed';
 
-  const canEdit = row.status === 'draft' || row.status === 'failed' || phase === 'scheduled';
-  const bodyVisible = phase !== 'sealed' && phase !== 'sending';
+  const canEdit = row.status === 'draft' || phase === 'scheduled';
+  const bodyVisible = phase !== 'sealed';
   return {
     phase,
     lockAt: scheduled ? lockAt : null,
     canEdit,
-    canSchedule: row.status === 'draft' || row.status === 'failed',
+    canSchedule: row.status === 'draft',
     canCancel: scheduled,
     canDelete: row.status !== 'sending',
     bodyVisible,
@@ -110,10 +111,13 @@ async function writtenMemory(executor, userId, createdAt) {
   return rows[0];
 }
 
+/** Phases in which the letter's day has come, so it can be opened and read. */
+export const UNLOCKED_PHASES = ['due', 'sending', 'sent', 'failed'];
+
 /** The letter as the client sees it, plus the memory of when it was written once it has unlocked. */
 async function presentWithMemory(executor, userId, row) {
   const letter = present(row);
-  if (letter.phase !== 'due' && letter.phase !== 'sent') return letter;
+  if (!UNLOCKED_PHASES.includes(letter.phase)) return letter;
   return { ...letter, ...(await writtenMemory(executor, userId, row.createdAt)) };
 }
 
@@ -247,7 +251,7 @@ router.post('/:id/open', validate({ params: uuidParam }), async (req, res) => {
   const letter = await db.transaction(async (tx) => {
     const current = await lockOwnLetter(tx, req.userId, req.valid.params.id);
     const { phase } = letterRules(current);
-    if (phase !== 'due' && phase !== 'sent') throw conflict('This letter is still waiting for its day.');
+    if (!UNLOCKED_PHASES.includes(phase)) throw conflict('This letter is still waiting for its day.');
     if (current.openedAt) return current;
     const row = await updateOwn(tx, req.userId, current.id, { openedAt: sql`now()` });
     await recordProgress(tx, req.userId);

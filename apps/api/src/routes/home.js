@@ -78,7 +78,8 @@ router.get('/', async (req, res) => {
       ) r) as recent,
       (select count(*)::int from journal_entries where user_id = ${userId}) as memories,
       (select count(*)::int from letters
-        where user_id = ${userId} and status = 'scheduled' and deliver_at <= now() and opened_at is null) as "lettersReady"
+        -- Emailed or not (sending, sent, failed), a letter whose day has come waits here until it's opened.
+        where user_id = ${userId} and status <> 'draft' and deliver_at <= now() and opened_at is null) as "lettersReady"
   `);
 
   const { year_span: yearSpan, ...story } = rows[0];

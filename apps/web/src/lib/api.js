@@ -1,4 +1,10 @@
-const BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
+// VITE_API_URL is the API server's address (http://localhost:4000 in development). Leave it unset for a
+// production build: the API then serves the app itself, so requests go to the same address.
+const API_ORIGIN = (import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:4000'))
+  .replace(/\/$/, '')
+  .replace(/\/api$/, '');
+// Every API route lives under /api, so none clashes with a page of the app.
+const BASE_URL = `${API_ORIGIN}/api`;
 
 export class ApiError extends Error {
   constructor(status, body) {

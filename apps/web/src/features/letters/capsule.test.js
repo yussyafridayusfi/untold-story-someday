@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { insertPrompt, isHeavyMemory, opensLine, shelfOf, sortShelves, writtenLine } from './capsule.js';
+import { defaultRecipient, emailLine, insertPrompt, isHeavyMemory, opensLine, shelfOf, sortShelves, writtenLine } from './capsule.js';
 
 const DAY = 864e5;
 const NOW = Date.parse('2026-12-10T12:00:00Z');
@@ -9,13 +9,55 @@ const letter = (overrides) => ({ id: Math.random().toString(36), phase: 'draft',
 describe('shelfOf', () => {
   it('puts each phase on its shelf', () => {
     expect(shelfOf(letter({ phase: 'draft' }))).toBe('drafts');
-    expect(shelfOf(letter({ phase: 'failed' }))).toBe('drafts');
     expect(shelfOf(letter({ phase: 'scheduled' }))).toBe('sealed');
     expect(shelfOf(letter({ phase: 'sealed' }))).toBe('sealed');
-    expect(shelfOf(letter({ phase: 'sending' }))).toBe('sealed');
     expect(shelfOf(letter({ phase: 'due' }))).toBe('ready');
     expect(shelfOf(letter({ phase: 'sent' }))).toBe('ready');
     expect(shelfOf(letter({ phase: 'due', openedAt: iso(-1) }))).toBe('opened');
+  });
+
+  it('opens on its day whatever happened to the email', () => {
+    expect(shelfOf(letter({ phase: 'sending' }))).toBe('ready');
+    expect(shelfOf(letter({ phase: 'failed' }))).toBe('ready');
+    expect(shelfOf(letter({ phase: 'failed', openedAt: iso(-1) }))).toBe('opened');
+  });
+});
+
+describe('defaultRecipient', () => {
+  const own = { defaultLetterEmail: 'me@example.test' }; // what sign-up saves
+  const unconfirmed = { email: 'me@example.test', emailVerifiedAt: null };
+  const confirmed = { ...unconfirmed, emailVerifiedAt: iso(-1) };
+
+  it('is the account email once it is confirmed', () => {
+    expect(defaultRecipient(confirmed, own)).toBe('me@example.test');
+    expect(defaultRecipient(confirmed, { defaultLetterEmail: 'Me@Example.test' })).toBe('Me@Example.test');
+    expect(defaultRecipient(unconfirmed, own)).toBeNull();
+  });
+
+  it('uses another address picked in Settings, and nothing when it was cleared', () => {
+    expect(defaultRecipient(unconfirmed, { defaultLetterEmail: 'post@example.test' })).toBe('post@example.test');
+    expect(defaultRecipient(confirmed, { defaultLetterEmail: null })).toBeNull();
+    expect(defaultRecipient(null, null)).toBeNull();
+  });
+});
+
+describe('emailLine', () => {
+  const me = 'me@example.test';
+  const emailed = (phase, recipientEmail = me) => emailLine(letter({ phase, recipientEmail }), me);
+
+  it('says where the copy went, gently', () => {
+    expect(emailed('sent')).toBe('Sent to your email');
+    expect(emailed('sent', 'Me@Example.test')).toBe('Sent to your email');
+    expect(emailed('sent', 'friend@example.test')).toBe('Sent to friend@example.test');
+    expect(emailed('due')).toBe('On its way to your email');
+    expect(emailed('sending')).toBe('On its way to your email');
+    expect(emailed('failed')).toBe("Couldn't email it, but it's here");
+  });
+
+  it('says nothing for letters without a copy, or not open yet', () => {
+    expect(emailed('due', null)).toBeNull();
+    expect(emailed('scheduled')).toBeNull();
+    expect(emailed('draft')).toBeNull();
   });
 });
 

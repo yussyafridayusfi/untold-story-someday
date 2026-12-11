@@ -30,6 +30,12 @@ const EnvSchema = z
       .default('false')
       .transform((v) => v === 'true'),
     MAIL_FROM: z.string().min(3).default('untold story, someday <no-reply@localhost>'),
+    // Shared with the scheduler (cron-job.org) that calls POST /api/internal/letters/deliver.
+    // Unset: that route is a 404 for everyone, so letters only open in the app.
+    CRON_SECRET: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z.string().trim().min(32, 'CRON_SECRET must be at least 32 characters').optional(),
+    ),
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.JWT_SECRET !== EXAMPLE_SECRET, {
     message: 'JWT_SECRET is still the example value; generate a real one for production',
@@ -38,6 +44,10 @@ const EnvSchema = z
   .refine((env) => env.NODE_ENV !== 'production' || env.SMTP_HOST, {
     message: 'SMTP_HOST is required in production, or verification emails would never be sent',
     path: ['SMTP_HOST'],
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.CRON_SECRET, {
+    message: 'CRON_SECRET is required in production, or letters would never be emailed',
+    path: ['CRON_SECRET'],
   });
 
 const parsed = EnvSchema.safeParse(process.env);
@@ -59,9 +69,10 @@ export const env = {
   sessionMaxAgeMs: raw.SESSION_MINUTES * 60 * 1000,
   sessionAbsoluteSeconds: raw.SESSION_MAX_HOURS * 60 * 60,
   // "1" -> 1 hop; "true"/"false" -> boolean; anything else is passed to Express as-is (e.g. "loopback").
+  // Production runs behind Render's proxy, so one hop is trusted unless TRUST_PROXY says otherwise.
   trustProxy: (() => {
     const v = raw.TRUST_PROXY?.trim();
-    if (!v) return undefined;
+    if (!v) return raw.NODE_ENV === 'production' ? 1 : undefined;
     if (/^\d+$/.test(v)) return Number(v);
     if (v === 'true' || v === 'false') return v === 'true';
     return v;

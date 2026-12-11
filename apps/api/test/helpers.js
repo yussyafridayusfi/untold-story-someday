@@ -16,10 +16,10 @@ let ready;
 
 /**
  * Start the app on a free port now, and clean up after the file's tests. Requests wait for `ready`,
- * so it doesn't matter which before() hook runs first.
+ * so it doesn't matter which before() hook runs first. `options` go to createApp.
  */
-export function useTestServer() {
-  const server = createApp().listen(0);
+export function useTestServer(options) {
+  const server = createApp(options).listen(0);
   ready = new Promise((resolve) => {
     server.once('listening', () => resolve(`http://127.0.0.1:${server.address().port}`));
   });
@@ -36,10 +36,12 @@ export const newUsername = () => `t${randomUUID().replaceAll('-', '').slice(0, 1
 
 export const sessionCookie = (setCookie) => setCookie?.split(';')[0];
 
-export async function call(path, { method = 'GET', body, cookie } = {}) {
-  const res = await fetch((await ready) + path, {
+/** An API request: `path` is under /api ('/letters' is GET /api/letters). */
+export async function call(path, { method = 'GET', body, cookie, headers } = {}) {
+  const res = await fetch(`${await ready}/api${path}`, {
     method,
     headers: {
+      ...headers,
       ...(body !== undefined && { 'content-type': 'application/json' }),
       ...(cookie && { cookie }),
     },

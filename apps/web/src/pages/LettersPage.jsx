@@ -1,7 +1,7 @@
 import { Link, useNavigate, useOutletContext } from 'react-router';
 import { FormAlert } from '../components/Form.jsx';
 import { SectionError, SectionLoading } from '../components/QueryStatus.jsx';
-import { opensLine, sortShelves } from '../features/letters/capsule.js';
+import { defaultRecipient, emailLine, opensLine, sortShelves } from '../features/letters/capsule.js';
 import { LETTER_PRESETS, presetDraft } from '../features/letters/presets.js';
 import { useCreateLetter, useLetters } from '../features/letters/useLetters.js';
 import { formatDateTime, relativeTime } from '../lib/dates.js';
@@ -14,14 +14,12 @@ export function letterStatus(letter, timeZone) {
     case 'sealed':
       return { tone: 'sealed', label: 'Sealed', detail: 'Locked in the last 24 hours before it opens' };
     case 'due':
+    case 'sending':
     case 'sent':
+    case 'failed':
       return letter.openedAt
         ? { tone: 'opened', label: 'Opened', detail: `Opened ${relativeTime(letter.openedAt)}` }
         : { tone: 'due', label: 'Ready to open', detail: 'Its day has come' };
-    case 'sending':
-      return { tone: 'sealed', label: 'Sealed', detail: 'On its way' };
-    case 'failed':
-      return { tone: 'draft', label: 'Draft', detail: "It couldn't be delivered, so it's a draft again" };
     default:
       return { tone: 'draft', label: 'Draft', detail: letter.deliverAt ? 'Not sealed yet' : 'No date yet' };
   }
@@ -37,7 +35,7 @@ export function EnvelopeArt({ state, size = 'small' }) {
   );
 }
 
-function ShelfCard({ letter, timeZone, state }) {
+function ShelfCard({ letter, timeZone, state, ownEmail }) {
   const subject = letter.subject || 'Untitled letter';
   let line;
   if (state === 'ready') line = `Written ${relativeTime(letter.createdAt)}. Its day has come.`;
@@ -51,6 +49,7 @@ function ShelfCard({ letter, timeZone, state }) {
         <span className="shelf-card__body">
           <span className="shelf-card__subject">{subject}</span>
           <span className="shelf-card__line">{line}</span>
+          {emailLine(letter, ownEmail) ? <span className="shelf-card__email">{emailLine(letter, ownEmail)}</span> : null}
           {letter.deliverAt ? (
             <span className="shelf-card__date">
               <time dateTime={letter.deliverAt}>{formatDateTime(letter.deliverAt, timeZone, { short: true })}</time>
@@ -63,7 +62,7 @@ function ShelfCard({ letter, timeZone, state }) {
   );
 }
 
-function Shelf({ id, title, intro, letters, timeZone, state }) {
+function Shelf({ id, title, intro, letters, timeZone, state, ownEmail }) {
   if (!letters.length) return null;
   return (
     <section className={`shelf shelf--${state}`} aria-labelledby={id}>
@@ -73,7 +72,7 @@ function Shelf({ id, title, intro, letters, timeZone, state }) {
       {intro ? <p className="shelf__intro">{intro}</p> : null}
       <ul className="shelf__list">
         {letters.map((letter) => (
-          <ShelfCard key={letter.id} letter={letter} timeZone={timeZone} state={state} />
+          <ShelfCard key={letter.id} letter={letter} timeZone={timeZone} state={state} ownEmail={ownEmail} />
         ))}
       </ul>
     </section>
@@ -104,14 +103,14 @@ function DraftTray({ drafts, timeZone }) {
 }
 
 export function LettersPage() {
-  const { settings } = useOutletContext();
+  const { user, settings } = useOutletContext();
   const timeZone = settings?.timezone;
   const navigate = useNavigate();
   const letters = useLetters();
   const create = useCreateLetter();
 
   const start = (preset) =>
-    create.mutate(presetDraft(preset, { timeZone, recipientEmail: settings?.defaultLetterEmail }), {
+    create.mutate(presetDraft(preset, { timeZone, recipientEmail: defaultRecipient(user, settings) }), {
       onSuccess: (letter) => navigate(`/letters/${letter.id}`, { state: { justCreated: true } }),
     });
 
@@ -139,6 +138,7 @@ export function LettersPage() {
           intro="Past you left these here. Open one whenever you feel like it."
           letters={shelves.ready}
           timeZone={timeZone}
+          ownEmail={user?.email}
           state="ready"
         />
       )}
@@ -169,7 +169,14 @@ export function LettersPage() {
         ) : (
           <>
             <Shelf id="sealed-title" title="Sealed" letters={shelves.sealed} timeZone={timeZone} state="sealed" />
-            <Shelf id="opened-title" title="Opened" letters={shelves.opened} timeZone={timeZone} state="opened" />
+            <Shelf
+              id="opened-title"
+              title="Opened"
+              letters={shelves.opened}
+              timeZone={timeZone}
+              ownEmail={user?.email}
+              state="opened"
+            />
             <DraftTray drafts={shelves.drafts} timeZone={timeZone} />
           </>
         )
