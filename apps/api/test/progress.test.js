@@ -221,4 +221,37 @@ describe('settings', () => {
     assert.equal((await alice.get('/auth/me')).json.settings.companionName, 'Mochi');
     assert.equal((await alice.patch('/settings', { companionKind: 'dragon' })).status, 400);
   });
+
+  test('the island switches and the support contact can be turned off and cleared', async () => {
+    const off = await alice.patch('/settings', { companionChatter: false, celebrationsEnabled: false });
+    assert.equal(off.json.settings.companionChatter, false);
+    assert.equal(off.json.settings.celebrationsEnabled, false);
+
+    assert.equal((await alice.patch('/settings', { supportContact: '   ' })).json.settings.supportContact, null);
+    assert.equal((await alice.patch('/settings', { supportContact: 'Sam' })).json.settings.supportContact, 'Sam');
+    assert.equal((await alice.patch('/settings', { supportContact: null })).json.settings.supportContact, null);
+    assert.equal((await alice.patch('/settings', { supportContact: 'x'.repeat(201) })).status, 400);
+  });
+
+  test('rejects an unknown accent or an empty companion name, and changes only your own settings', async () => {
+    assert.equal((await alice.patch('/settings', { accent: 'neon' })).status, 400);
+    assert.equal((await alice.patch('/settings', { companionName: '   ' })).status, 400);
+    await alice.patch('/settings', { accent: 'rose' });
+    assert.notEqual((await bob.get('/settings')).json.settings.accent, 'rose');
+  });
+});
+
+describe('your collection', () => {
+  test('lists every achievement, earned or not, with the decoration each one gives', async () => {
+    const fresh = await signedInClient();
+    const { achievements } = (await fresh.get('/progress')).json;
+    assert.equal(achievements.length, 11);
+    assert.ok(achievements.every((a) => a.decoration && a.earned === false && a.earnedAt === null));
+
+    await fresh.post('/checkins', { note: 'Hello' });
+    const after = (await fresh.get('/progress')).json.achievements.find((a) => a.key === 'first_checkin');
+    assert.equal(after.earned, true);
+    assert.ok(after.earnedAt);
+    assert.equal(after.decoration, 'window_lamp');
+  });
 });

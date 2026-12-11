@@ -1,12 +1,16 @@
-import { useId, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { useLocation, useOutletContext } from 'react-router';
 import { Field, FormAlert, PasswordInput } from '../components/Form.jsx';
 import { PasswordChecklist } from '../components/PasswordChecklist.jsx';
 import { passwordProblems } from '../features/auth/passwordRules.js';
 import { USERNAME_HINT, usernameProblem } from '../features/auth/usernameRules.js';
-import { useChangePassword, useExportData, useSetTheme, useUpdateSettings } from '../features/settings/useSettings.js';
+import { COMPANIONS, companionOf } from '../features/companion/companions.js';
+import { SHIRT_COLOURS, spriteUrl } from '../features/island/sprites.js';
+import { collectionBadges } from '../features/progress/achievements.js';
+import { useProgress } from '../features/progress/useHome.js';
+import { useChangePassword, useExportData, useSetSetting, useUpdateSettings } from '../features/settings/useSettings.js';
 import { fieldErrors } from '../lib/api.js';
-import { todayIn } from '../lib/dates.js';
+import { formatEntryDate, todayIn } from '../lib/dates.js';
 
 function deviceTimeZone() {
   try {
@@ -39,10 +43,10 @@ function zoneClock(timeZone) {
   }
 }
 
-function SettingsSection({ title, intro, children }) {
+function SettingsSection({ id: anchor, title, intro, children }) {
   const id = useId();
   return (
-    <section className="settings-section" aria-labelledby={id}>
+    <section id={anchor} className="settings-section" aria-labelledby={id}>
       <h2 id={id} className="section-title">
         {title}
       </h2>
@@ -171,7 +175,7 @@ function ProfileForm({ user, settings }) {
       <Field
         label="Send letters to"
         errors={errors.defaultLetterEmail}
-        hint="Filled in on new letters. Leave it empty to choose each time."
+        hint="Optional. Filled in on new letters; they always open here in the tower too."
       >
         {(a11y) => (
           <input
@@ -204,7 +208,7 @@ const THEMES = [
 ];
 
 function ThemePicker({ theme }) {
-  const setTheme = useSetTheme();
+  const setTheme = useSetSetting();
   const name = useId();
   return (
     <fieldset className="picker">
@@ -217,7 +221,7 @@ function ThemePicker({ theme }) {
               name={name}
               value={option.value}
               checked={theme === option.value}
-              onChange={() => setTheme.mutate(option.value)}
+              onChange={() => setTheme.mutate({ theme: option.value })}
             />
             <span className={`theme-option__swatch theme-option__swatch--${option.value}`} aria-hidden="true" />
             {option.label}
@@ -228,6 +232,237 @@ function ThemePicker({ theme }) {
       {setTheme.isError ? <FormAlert>Couldn't save the theme. {setTheme.error.message}</FormAlert> : null}
     </fieldset>
   );
+}
+
+const ACCENTS = [
+  { value: 'sage', label: 'Sage' },
+  { value: 'lavender', label: 'Lavender' },
+  { value: 'peach', label: 'Peach' },
+  { value: 'sky', label: 'Sky' },
+  { value: 'rose', label: 'Rose' },
+];
+
+/** The accent colours buttons and highlights, and your shirt on the island. */
+function AccentPicker({ accent }) {
+  const save = useSetSetting();
+  const name = useId();
+  const current = accent ?? 'sage';
+  return (
+    <fieldset className="picker">
+      <legend className="field__label">Accent colour</legend>
+      <div className="accent-picker">
+        {ACCENTS.map((option) => (
+          <label key={option.value} className={`accent-option${current === option.value ? ' accent-option--selected' : ''}`}>
+            <input
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={current === option.value}
+              onChange={() => save.mutate({ accent: option.value })}
+            />
+            <span className="accent-option__swatch" style={{ background: SHIRT_COLOURS[option.value][0] }} aria-hidden="true" />
+            {option.label}
+          </label>
+        ))}
+      </div>
+      <div className="accent-preview" aria-hidden="true">
+        <img src={spriteUrl('personDown', 0, { accent: current })} alt="" draggable={false} />
+        <span className="btn btn--primary btn--small">A button</span>
+        <span className="accent-preview__chip">A highlight</span>
+      </div>
+      <p className="field__hint">Used for buttons and highlights, and for your shirt on the island.</p>
+      {save.isError ? <FormAlert>Couldn't save the colour. {save.error.message}</FormAlert> : null}
+    </fieldset>
+  );
+}
+
+// ---------- Companion ----------
+
+const SWITCHES = [
+  { key: 'companionChatter', label: 'Greet me when I arrive', hint: 'Your companion says hello and asks how you are.' },
+  { key: 'questsEnabled', label: "Show today's little quests", hint: 'Three gentle ideas for the day. They reset each morning.' },
+  { key: 'celebrationsEnabled', label: 'Celebrate with me', hint: 'A small moment on the island when something new appears.' },
+];
+
+function CompanionSettings({ settings }) {
+  const companion = companionOf(settings);
+  const [kind, setKind] = useState(companion.kind);
+  const [name, setName] = useState(companion.name);
+  const [error, setError] = useState(null);
+  const update = useUpdateSettings();
+  const toggle = useSetSetting();
+  const groupName = useId();
+
+  const dirty = kind !== companion.kind || name.trim() !== companion.name;
+  const submit = (event) => {
+    event.preventDefault();
+    if (!name.trim()) {
+      setError(['Give your companion a name']);
+      return;
+    }
+    setError(null);
+    update.mutate({ companionKind: kind, companionName: name.trim() });
+  };
+
+  return (
+    <div className="companion-settings">
+      <form className="form settings-form" onSubmit={submit} noValidate>
+        <fieldset className="picker">
+          <legend className="field__label">Who keeps you company</legend>
+          <div className="companion-picker">
+            {Object.values(COMPANIONS).map((c) => (
+              <label key={c.kind} className={`companion-option${kind === c.kind ? ' companion-option--selected' : ''}`}>
+                <input
+                  type="radio"
+                  name={groupName}
+                  value={c.kind}
+                  checked={kind === c.kind}
+                  onChange={() => {
+                    update.reset();
+                    setKind(c.kind);
+                  }}
+                />
+                <img src={spriteUrl(c.kind)} alt="" className="companion-option__sprite" draggable={false} />
+                <span className="companion-option__name">A {c.species}</span>
+                <span className="companion-option__blurb">{c.blurb}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <Field label="Their name" errors={error ?? fieldErrors(update.error).companionName}>
+          {(a11y) => (
+            <input
+              {...a11y}
+              className="input"
+              maxLength={24}
+              value={name}
+              onChange={(event) => {
+                update.reset();
+                setName(event.target.value);
+              }}
+            />
+          )}
+        </Field>
+
+        <div className="settings-actions">
+          <button type="submit" className="btn btn--primary" disabled={update.isPending || !dirty}>
+            {update.isPending ? 'Saving…' : 'Save companion'}
+          </button>
+          <p className="settings-status" role="status">
+            {update.isSuccess && !dirty ? `${companion.name} is happy to stay.` : ''}
+          </p>
+        </div>
+        {update.isError && !update.error.issues?.length ? <FormAlert>{update.error.message}</FormAlert> : null}
+      </form>
+
+      <fieldset className="picker settings-switches">
+        <legend className="field__label">On the island</legend>
+        {SWITCHES.map((s) => (
+          <label key={s.key} className="switch-row">
+            <input
+              type="checkbox"
+              role="switch"
+              className="switch"
+              checked={Boolean(settings[s.key])}
+              onChange={(event) => toggle.mutate({ [s.key]: event.target.checked })}
+            />
+            <span className="switch-row__text">
+              <span className="switch-row__label">{s.label}</span>
+              <span className="field__hint">{s.hint}</span>
+            </span>
+          </label>
+        ))}
+        {toggle.isError ? <FormAlert>Couldn't save that. {toggle.error.message}</FormAlert> : null}
+      </fieldset>
+    </div>
+  );
+}
+
+// ---------- Support ----------
+
+function SupportContactForm({ settings }) {
+  const saved = settings.supportContact ?? '';
+  const [value, setValue] = useState(saved);
+  const update = useUpdateSettings();
+  const dirty = value.trim() !== saved;
+  const submit = (event) => {
+    event.preventDefault();
+    update.mutate({ supportContact: value.trim() || null }, { onSuccess: ({ settings: s }) => setValue(s.supportContact ?? '') });
+  };
+  return (
+    <form className="form settings-form" onSubmit={submit} noValidate>
+      <Field
+        label="Someone you trust (optional)"
+        errors={fieldErrors(update.error).supportContact}
+        hint='A name and a way to reach them, like "Sam (sister), 0812 3456 7890". Only you see it.'
+      >
+        {(a11y) => (
+          <input
+            {...a11y}
+            className="input"
+            maxLength={200}
+            value={value}
+            onChange={(event) => {
+              update.reset();
+              setValue(event.target.value);
+            }}
+          />
+        )}
+      </Field>
+      <div className="settings-actions">
+        <button type="submit" className="btn btn--primary" disabled={update.isPending || !dirty}>
+          {update.isPending ? 'Saving…' : value.trim() || !saved ? 'Save contact' : 'Remove contact'}
+        </button>
+        <p className="settings-status" role="status">
+          {update.isSuccess && !dirty ? (saved ? 'Saved. It will be there when you need it.' : 'Removed.') : ''}
+        </p>
+      </div>
+      {update.isError && !update.error.issues?.length ? <FormAlert>{update.error.message}</FormAlert> : null}
+    </form>
+  );
+}
+
+// ---------- Your collection ----------
+
+function Collection({ timeZone }) {
+  const progress = useProgress();
+  if (progress.isPending) return <p className="settings-status">Gathering your collection…</p>;
+  if (progress.isError) {
+    return (
+      <FormAlert>
+        Couldn't load your collection. {progress.error.message}{' '}
+        <button type="button" className="btn btn--secondary btn--small" onClick={() => progress.refetch()}>
+          Try again
+        </button>
+      </FormAlert>
+    );
+  }
+  const badges = collectionBadges(progress.data.achievements);
+  return (
+    <ul className="collection">
+      {badges.map((badge) => (
+        <li key={badge.key} className={`badge${badge.earned ? ' badge--earned' : ''}`}>
+          <span className="badge__icon" aria-hidden="true">
+            {badge.icon}
+          </span>
+          <span className="badge__title">{badge.title}</span>
+          <span className="badge__text">{badge.text}</span>
+          {badge.earned && badge.earnedAt ? (
+            <span className="badge__date">
+              Found {formatEntryDate(dayIn(badge.earnedAt, timeZone))}
+            </span>
+          ) : null}
+          <span className="visually-hidden">{badge.earned ? 'In your collection.' : 'Still to find.'}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The calendar day an instant fell on in `timeZone`, as YYYY-MM-DD. */
+function dayIn(iso, timeZone) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
 }
 
 const EMPTY_PASSWORDS = { currentPassword: '', newPassword: '', confirm: '' };
@@ -325,6 +560,20 @@ function ExportData({ timeZone }) {
 
 export function SettingsPage() {
   const { user, settings } = useOutletContext();
+  const { hash } = useLocation();
+
+  // Links like /settings#support (from the support sheet) land on that section.
+  useEffect(() => {
+    if (!hash) return;
+    const section = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (!section) return;
+    section.scrollIntoView({ block: 'start' });
+    const heading = section.querySelector('h2');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }, [hash]);
 
   return (
     <section className="page settings">
@@ -337,7 +586,30 @@ export function SettingsPage() {
       </SettingsSection>
 
       <SettingsSection title="Appearance">
-        <ThemePicker theme={settings.theme} />
+        <div className="settings-stack">
+          <ThemePicker theme={settings.theme} />
+          <AccentPicker accent={settings.accent} />
+        </div>
+      </SettingsSection>
+
+      <SettingsSection id="companion" title="Your companion">
+        <CompanionSettings settings={settings} />
+      </SettingsSection>
+
+      <SettingsSection
+        id="support"
+        title="Support"
+        intro={'When something feels heavy, "Find support" shows ways to reach help. You can add your own person there too.'}
+      >
+        <SupportContactForm settings={settings} />
+      </SettingsSection>
+
+      <SettingsSection
+        id="collection"
+        title="Your collection"
+        intro="Little things you've found along the way, and what each one added to your island."
+      >
+        <Collection timeZone={settings.timezone} />
       </SettingsSection>
 
       <SettingsSection

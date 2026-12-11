@@ -729,3 +729,101 @@ button:disabled {
     border-top-color: var(--border-strong);
   }
 }
+
+/* ---------- Accent colours (Settings → Appearance) ----------
+   Sage is the default above. Each accent keeps the same contrast as sage: at least 5.5:1 for the
+   accent against the page and for button text on it, in both themes. */
+
+:root[data-accent='lavender'] {
+  --accent: #62549a;
+  --accent-hover: #524585;
+  --accent-soft: #ebe7f5;
+  --focus: #62549a;
+}
+
+:root[data-accent='peach'] {
+  --accent: #9a4f2c;
+  --accent-hover: #844325;
+  --accent-soft: #f8e8de;
+  --focus: #9a4f2c;
+}
+
+:root[data-accent='sky'] {
+  --accent: #2c6390;
+  --accent-hover: #24547a;
+  --accent-soft: #e2edf6;
+  --focus: #2c6390;
+}
+
+:root[data-accent='rose'] {
+  --accent: #9e3f5a;
+  --accent-hover: #88354d;
+  --accent-soft: #f6e4ea;
+  --focus: #9e3f5a;
+}
+
+:root[data-theme='dark'][data-accent='lavender'] {
+  --accent: #b9abe8;
+  --accent-hover: #cbc0f0;
+  --on-accent: #1a1430;
+  --accent-soft: #2c2840;
+  --focus: #b9abe8;
+}
+
+:root[data-theme='dark'][data-accent='peach'] {
+  --accent: #f0b48f;
+  --accent-hover: #f5c4a5;
+  --on-accent: #2a1608;
+  --accent-soft: #3a2a20;
+  --focus: #f0b48f;
+}
+
+:root[data-theme='dark'][data-accent='sky'] {
+  --accent: #93c3e6;
+  --accent-hover: #a9d0ec;
+  --on-accent: #0f2030;
+  --accent-soft: #1f2e3a;
+  --focus: #93c3e6;
+}
+
+:root[data-theme='dark'][data-accent='rose'] {
+  --accent: #eca4b6;
+  --accent-hover: #f1b8c7;
+  --on-accent: #2e0f18;
+  --accent-soft: #3a2229;
+  --focus: #eca4b6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light'])[data-accent='lavender'] {
+    --accent: #b9abe8;
+    --accent-hover: #cbc0f0;
+    --on-accent: #1a1430;
+    --accent-soft: #2c2840;
+    --focus: #b9abe8;
+  }
+
+  :root:not([data-theme='light'])[data-accent='peach'] {
+    --accent: #f0b48f;
+    --accent-hover: #f5c4a5;
+    --on-accent: #2a1608;
+    --accent-soft: #3a2a20;
+    --focus: #f0b48f;
+  }
+
+  :root:not([data-theme='light'])[data-accent='sky'] {
+    --accent: #93c3e6;
+    --accent-hover: #a9d0ec;
+    --on-accent: #0f2030;
+    --accent-soft: #1f2e3a;
+    --focus: #93c3e6;
+  }
+
+  :root:not([data-theme='light'])[data-accent='rose'] {
+    --accent: #eca4b6;
+    --accent-hover: #f1b8c7;
+    --on-accent: #2e0f18;
+    --accent-soft: #3a2229;
+    --focus: #eca4b6;
+  }
+}

@@ -169,7 +169,7 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 | GET | `/auth/me` | current user, or 401 |
 | POST | `/auth/password` | `{ currentPassword, newPassword }` → 204 + a new cookie; other sessions end. A wrong current password is a 400 on `currentPassword` |
 | GET | `/settings` | `{ user, settings }` |
-| PATCH | `/settings` | any of `{ displayName, username, timezone, defaultLetterEmail, theme, accent, companionKind, companionName, questsEnabled, celebrationsEnabled, companionChatter, supportContact }`; an empty `defaultLetterEmail` clears it; a taken `username` is a 409 → `{ user, settings }` |
+| PATCH | `/settings` | any of `{ displayName, username, timezone, defaultLetterEmail, theme, accent, companionKind, companionName, questsEnabled, celebrationsEnabled, companionChatter, supportContact }`; an empty `defaultLetterEmail` clears it, and an empty or blank `supportContact` is stored as `null`; a taken `username` is a 409 → `{ user, settings }` |
 | GET | `/export` | everything you own as one JSON download (`format: 2`): account, settings, moods, entries with mood and tags, letters in full, check-ins, quests and achievements. No password hash |
 | GET | `/checkins` | `?from&to` → `{ items }`, newest first |
 | POST | `/checkins` | `{ moodId?, intensity?, energyLevel?, note? }` → 201 `{ checkin, earned }`; a mood, your own words (note, up to 280 characters), or both; dated on your own today; completes the `check_mood` quest. Words alone don't change today's mood on the island |
@@ -224,7 +224,8 @@ Errors are JSON: `{ error }`, plus `issues: [{ path, message }]` for validation 
 9. **The garden** (done): the **Memory garden** calendar. A day with memories grows a flower in its dominant mood's colour, bigger with more memories (up to 3); a day with only check-ins shows a seed; an empty day is plain soil. The garden-plot card lists the day's memories and check-ins, offers "Find support" on a heavy day, and "Plant a memory for this day". The summary reads "Your garden bloomed on 9 days this month."
 10. **The paint shed** (done): **My emotions** as cards, each with its emoji on a tinted circle, a usage bar, "Felt 9 times this past month" and "Last felt 3 days ago". Reorder with ↑/↓ or by dragging. Adding and editing happen in a side sheet (a bottom sheet on phones) with a curated emoji grid, soft colour swatches plus a custom colour, and a live preview chip
 11. **The tower** (done): the **Time capsule**. Letters sit on shelves: "Ready to open" glows, "Sealed" carries a wax seal and "opens in 11 months", "Opened", and a small drafts tray. Drafts save on their own like journal entries, and writing-prompt chips start a paragraph. The email is optional. Breaking the seal unfolds the letter (instant under reduced motion) under "Written on … · 6 months ago · you were feeling anxious that week", with "Find support" when that week was heavy. Every building on the island now has a sign with its name and what's inside
-12. **Settings** (next): appearance, companion, support, your collection
+12. **Settings** (done): theme plus an accent colour (sage, lavender, peach, sky, rose) that recolours buttons, highlights and your shirt on the island, in light and dark; your companion's kind and name, and switches for its greeting, the daily quests and celebrations; an optional person you trust, shown in "Find support" (`/settings#support` lands there); and **Your collection**, every achievement as a badge with what it added to the island. Ones not found yet are soft dashed outlines with a gentle hint, with no locks or percentages
+13. **Letters by email, and free deployment** (next)
 
 
 ## Not built yet

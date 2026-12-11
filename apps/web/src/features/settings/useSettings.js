@@ -25,17 +25,21 @@ export function useUpdateSettings() {
   });
 }
 
-/** Theme applies the moment you pick it; if saving fails it goes back to what was saved. */
-export function useSetTheme() {
+/**
+ * Settings that apply the moment they're picked (theme, accent, the companion's switches).
+ * `mutate({ accent: 'sky' })` shows it at once; if saving fails it goes back to what was saved.
+ */
+export function useSetSetting() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (theme) => api('/settings', { method: 'PATCH', body: { theme } }),
-    onMutate: async (theme) => {
+    mutationFn: (changes) => api('/settings', { method: 'PATCH', body: changes }),
+    onMutate: async (changes) => {
+      await queryClient.cancelQueries({ queryKey: ME_KEY });
       const previous = queryClient.getQueryData(ME_KEY);
-      queryClient.setQueryData(ME_KEY, (me) => (me ? { ...me, settings: { ...me.settings, theme } } : me));
+      queryClient.setQueryData(ME_KEY, (me) => (me ? { ...me, settings: { ...me.settings, ...changes } } : me));
       return { previous };
     },
-    onError: (_error, _theme, context) => {
+    onError: (_error, _changes, context) => {
       if (context?.previous) queryClient.setQueryData(ME_KEY, context.previous);
     },
     onSuccess: (account) => mergeIntoMe(queryClient, account),

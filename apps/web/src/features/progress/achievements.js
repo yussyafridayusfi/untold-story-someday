@@ -19,3 +19,38 @@ export const QUEST_TEXT = {
   write_memory: { title: 'Write a memory', hint: 'Visit the study' },
   reflect: { title: 'Reflect on today', hint: 'Answer a prompt' },
 };
+
+/**
+ * For "Your collection" in Settings: `hint` is how an achievement is found, worded as an
+ * invitation (no counts, no locks); `icon` stands for the decoration it gives the island.
+ */
+export const COLLECTION = {
+  first_checkin: { icon: '🪔', hint: 'Tell your companion how you feel.' },
+  first_memory: { icon: '💡', hint: 'Write a first memory in the study.' },
+  first_week: { icon: '🌷', hint: 'Write on seven different days, whenever they come.' },
+  memories_10: { icon: '📚', hint: 'Keep ten memories in the study.' },
+  memories_25: { icon: '🌳', hint: 'Keep twenty-five memories.' },
+  memories_50: { icon: '🐝', hint: 'Keep fifty memories.' },
+  first_custom_mood: { icon: '🎨', hint: 'Mix a feeling of your own in the paint shed.' },
+  mood_explorer: { icon: '🌈', hint: 'Meet five different feelings in your memories or check-ins.' },
+  first_letter: { icon: '🕯️', hint: 'Seal a letter in the tower.' },
+  letter_opened: { icon: '📦', hint: 'Open a letter when its day comes.' },
+  welcome_back: { icon: '🫖', hint: "Come back after some time away. There's no wrong time." },
+};
+
+/**
+ * The achievements from GET /progress as badges, in the API's order. Earned ones say what they
+ * gave the island; the rest say how to find them. Keys without words here are left out.
+ */
+export function collectionBadges(achievements = []) {
+  return achievements
+    .filter((a) => ACHIEVEMENT_TEXT[a.key] && COLLECTION[a.key])
+    .map((a) => ({
+      key: a.key,
+      title: ACHIEVEMENT_TEXT[a.key].title,
+      icon: COLLECTION[a.key].icon,
+      earned: a.earned,
+      earnedAt: a.earnedAt,
+      text: a.earned ? ACHIEVEMENT_TEXT[a.key].gift : COLLECTION[a.key].hint,
+    }));
+}
