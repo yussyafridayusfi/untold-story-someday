@@ -1,30 +1,12 @@
 /*
   The island: a pixel world with game-style panels. Panels use their own warm "parchment" palette in
   both light and dark themes, like a game UI sitting on top of the world; text on them is always
-  the dark ink colour, so contrast doesn't depend on the theme.
+  the dark ink colour, so contrast doesn't depend on the theme. The palette (--panel, --ink...) is
+  in index.css, because the signpost menu uses it too.
 */
-
-:root {
-  --panel: #fdf3df;
-  --panel-2: #f6e5c3;
-  --panel-edge: #8a5a3c;
-  --panel-shadow: #5a3a2a;
-  --ink: #3b2a2a;
-  --ink-soft: #6b4f3f;
-  --leaf: #4f9a4a;
-  --leaf-soft: #dcefcf;
-  --sea: #5fa8d8;
-}
 
 .main--island {
   padding: 16px clamp(8px, 2vw, 24px) 48px;
-}
-
-.nav__icon {
-  flex: none;
-  width: 22px;
-  text-align: center;
-  font-size: 1.05rem;
 }
 
 /* ---------- World ---------- */

@@ -102,6 +102,11 @@ const PLACE_GO = {
   attic: { label: 'Climb the tower', action: { type: 'go', to: '/letters' } },
 };
 
+// The study is also the way into the whole Memory collection, now that the menu doesn't list it.
+const PLACE_MORE = {
+  study: [{ label: 'Look through my memories', action: { type: 'go', to: '/journal' } }],
+};
+
 export function buildNode(id, data, ctx) {
   const [kind, arg] = id.split(':');
 
@@ -296,7 +301,7 @@ export function buildNode(id, data, ctx) {
                 { label: "Let's talk", go: 'howAreYou' },
                 { label: 'Not now', action: { type: 'end' } },
               ]
-            : [go, { label: 'Not now', action: { type: 'end' } }],
+            : [go, ...(PLACE_MORE[arg] ?? []), { label: 'Not now', action: { type: 'end' } }],
       };
     }
 

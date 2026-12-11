@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useOutletContext } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router';
 import { useLogout } from '../features/auth/useAuth.js';
 import { VerifyEmailBanner } from './VerifyEmailBanner.jsx';
 import { useIdleSignOut } from '../features/auth/useIdleSignOut.js';
 
-// Named after the places on the island.
+// A short signpost. Memory collection, Memory garden, My emotions and Time capsule live in the
+// island's buildings (walk there, or use the place buttons under the map), so they aren't listed here.
 const NAV_ITEMS = [
   { to: '/', label: 'My little world', icon: '🏡', end: true },
-  { to: '/journal', label: 'Memory collection', icon: '📖' },
-  { to: '/calendar', label: 'Memory garden', icon: '🌷' },
-  { to: '/moods', label: 'My emotions', icon: '🎨' },
-  { to: '/letters', label: 'Time capsule', icon: '💌' },
   { to: '/settings', label: 'Settings', icon: '⚙️' },
 ];
+
+/** A small pixel arrow pointing at the page you're on. */
+function PixelArrow() {
+  return (
+    <svg className="nav__arrow" width="10" height="12" viewBox="0 0 5 6" aria-hidden="true" shapeRendering="crispEdges">
+      <path d="M0 0h2v1h1v1h1v2H3v1H2v1H0z" fill="currentColor" />
+    </svg>
+  );
+}
 
 function MenuIcon() {
   return (
@@ -44,6 +50,7 @@ export function AppLayout() {
   const [navOpen, setNavOpen] = useState(false);
   const menuButton = useRef(null);
   const { secondsLeft, staySignedIn } = useIdleSignOut(me.session?.idleMinutes);
+  const onIsland = location.pathname === '/';
 
   // Close the mobile drawer after navigating.
   useEffect(() => setNavOpen(false), [location.pathname]);
@@ -92,6 +99,7 @@ export function AppLayout() {
             {NAV_ITEMS.map((item) => (
               <li key={item.to}>
                 <NavLink to={item.to} end={item.end} className="nav__link">
+                  <PixelArrow />
                   <span className="nav__icon" aria-hidden="true">
                     {item.icon}
                   </span>
@@ -117,9 +125,14 @@ export function AppLayout() {
         </div>
       </aside>
 
-      <main id="main" className={location.pathname === '/' ? 'main main--island' : 'main'} tabIndex={-1}>
+      <main id="main" className={onIsland ? 'main main--island' : 'main'} tabIndex={-1}>
         <IdleWarning secondsLeft={secondsLeft} onStay={staySignedIn} />
         <VerifyEmailBanner user={me.user} />
+        {onIsland ? null : (
+          <Link to="/" className="back-home">
+            <span aria-hidden="true">←</span> Back to my little world
+          </Link>
+        )}
         <Outlet context={me} />
       </main>
     </div>

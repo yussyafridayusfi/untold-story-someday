@@ -21,8 +21,8 @@ The work is split into phases. **After each phase, stop so the owner can check i
 | 11 | The tower: Time capsule (letters) | done |
 | 12 | Settings: appearance, companion, support, your collection | done |
 | 13 | Letters by email, and free deployment | done |
-| 14 | A slimmer, island-themed menu | **next** |
-| 15 | Calls you may need: treasure chests with voice messages | to do |
+| 14 | A slimmer, island-themed menu | done |
+| 15 | Calls you may need: treasure chests with voice messages | **next** |
 
 Notes for each finished phase are in `docs/implementation-timeline/`.
 

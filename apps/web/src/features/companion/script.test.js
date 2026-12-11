@@ -130,6 +130,22 @@ describe('celebrations', () => {
   });
 });
 
+describe('places', () => {
+  // The menu only lists the island and Settings, so every building has to offer its pages.
+  it('offers a way into every page from its building', () => {
+    const goesTo = (place) =>
+      buildNode(`place:${place}`, null, ctx())
+        .choices.map((c) => c.action)
+        .filter((a) => a?.type === 'go')
+        .map((a) => a.to);
+    expect(goesTo('study')).toEqual(['/journal']);
+    expect(buildNode('place:study', null, ctx()).choices[0].action).toEqual({ type: 'write' });
+    expect(goesTo('garden')).toEqual(['/calendar']);
+    expect(goesTo('paint')).toEqual(['/moods']);
+    expect(goesTo('attic')).toEqual(['/letters']);
+  });
+});
+
 it('fills in names', () => {
   expect(fill('Hi {name}, I am {companion}.', ctx())).toBe('Hi Sky, I am Mochi.');
 });

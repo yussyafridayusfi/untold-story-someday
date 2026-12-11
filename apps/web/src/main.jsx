@@ -1,4 +1,7 @@
 import '@fontsource-variable/figtree';
+// The island's signposts and menu labels; body text stays in Figtree.
+import '@fontsource/pixelify-sans/500.css';
+import '@fontsource/pixelify-sans/600.css';
 import './styles/index.css';
 import './styles/journal.css';
 import './styles/calendar.css';

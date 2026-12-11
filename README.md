@@ -288,10 +288,11 @@ A call that hits a sleeping server may time out while it wakes up. That's fine: 
 11. **The tower** (done): the **Time capsule**. Letters sit on shelves: "Ready to open" glows, "Sealed" carries a wax seal and "opens in 11 months", "Opened", and a small drafts tray. Drafts save on their own like journal entries, and writing-prompt chips start a paragraph. The email is optional. Breaking the seal unfolds the letter (instant under reduced motion) under "Written on … · 6 months ago · you were feeling anxious that week", with "Find support" when that week was heavy. Every building on the island now has a sign with its name and what's inside
 12. **Settings** (done): theme plus an accent colour (sage, lavender, peach, sky, rose) that recolours buttons, highlights and your shirt on the island, in light and dark; your companion's kind and name, and switches for its greeting, the daily quests and celebrations; an optional person you trust, shown in "Find support" (`/settings#support` lands there); and **Your collection**, every achievement as a badge with what it added to the island. Ones not found yet are soft dashed outlines with a gentle hint, with no locks or percentages
 13. **Letters by email, and free deployment** (done): "Email it to me" on letters (on by default once your email is confirmed); a delivery job that a free scheduler calls every 15 minutes, which claims letters safely, retries failures up to 5 times and recovers stuck sends; "Sent to your email" or "Couldn't email it, but it's here" in the Time capsule, and the letter opens on its day either way. The API moved under `/api` and serves the built web app in production, so one free Render service hosts both (see **Deploy**)
-14. **A slimmer, island-themed menu** (next)
+14. **A slimmer, island-themed menu** (done): the menu is a parchment signpost in the island's wood-and-paper palette with pixel-font labels and a small pixel arrow on the page you're on, and lists only **My little world** and **Settings**. Memory collection, Memory garden, My emotions and Time capsule are reached through their buildings on the island (or the place buttons under the map); the study now also offers "Look through my memories". Every page but the island starts with "← Back to my little world"
+15. **Calls you may need** (next)
 
 
 ## Not built yet
 
-- **Phase 14**: a slimmer, island-themed menu. **Phase 15**: "Calls you may need" (treasure chests with voice messages).
+- **Phase 15**: "Calls you may need" (treasure chests with voice messages), which also adds its item to the menu.
 - Letter emails are sent to whatever address is on the letter. Only the account's own address is checked (by the confirmation link); another address isn't asked to confirm first.
