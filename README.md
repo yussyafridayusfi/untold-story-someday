@@ -99,7 +99,7 @@ Images are in [`docs/images/`](docs/images/). To take them again from the runnin
 
 ### Taking the screenshots
 
-The images come from the real app, signed in as an account you choose. Use one with a few memories, moods and letters, and a companion already picked. The script only looks: it doesn't save anything.
+The images come from the real app, signed in as an account you choose. Use one with a few memories, moods and letters (including one draft, which the letter editor shot opens), and a companion already picked. The script only looks: it doesn't save anything.
 
 1. Install the browser once: `npm install`, then `npx playwright install chromium`.
 2. Start the app: `npm run dev`.
