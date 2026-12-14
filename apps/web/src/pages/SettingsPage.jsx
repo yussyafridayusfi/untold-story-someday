@@ -5,7 +5,7 @@ import { PasswordChecklist } from '../components/PasswordChecklist.jsx';
 import { passwordProblems } from '../features/auth/passwordRules.js';
 import { USERNAME_HINT, usernameProblem } from '../features/auth/usernameRules.js';
 import { COMPANIONS, companionOf } from '../features/companion/companions.js';
-import { useLogout } from '../features/auth/useAuth.js';
+import { useLogout, useResendVerification } from '../features/auth/useAuth.js';
 import { spriteUrl } from '../features/island/sprites.js';
 import { PERSONAS, personaOf } from '../features/profile/personas.js';
 import { collectionBadges } from '../features/progress/achievements.js';
@@ -278,6 +278,7 @@ function EmailForm({ user }) {
   const [form, setForm] = useState(EMPTY_EMAIL);
   const [localErrors, setLocalErrors] = useState({});
   const change = useChangeEmail();
+  const confirm = useResendVerification();
   const errors = { ...fieldErrors(change.error), ...localErrors };
 
   const set = (key) => (event) => {
@@ -305,12 +306,30 @@ function EmailForm({ user }) {
             {user.emailVerifiedAt ? 'Confirmed' : 'Not confirmed yet'}
           </span>
         </p>
-        <p className="field__hint">You can sign in with it or with your username.</p>
+        <p className="field__hint">
+          You can sign in with it or with your username. It doesn't have to be a real address; confirming it only
+          matters if you want letters from the tower in your inbox.
+        </p>
+        {!user.emailVerifiedAt ? (
+          confirm.isSuccess ? (
+            <FormAlert tone="info">A link is on its way to {user.email}. Open it to confirm.</FormAlert>
+          ) : (
+            <div>
+              <button
+                type="button"
+                className="btn btn--secondary btn--small"
+                onClick={() => confirm.mutate()}
+                disabled={confirm.isPending}
+              >
+                {confirm.isPending ? 'Sending…' : 'Send me a link to confirm it'}
+              </button>
+            </div>
+          )
+        ) : null}
+        <FormAlert>{confirm.isError ? confirm.error.message : null}</FormAlert>
       </div>
 
-      {change.isSuccess ? (
-        <FormAlert tone="info">Changed. We sent a link to {change.data.user.email}: open it to confirm the new address.</FormAlert>
-      ) : null}
+      {change.isSuccess ? <FormAlert tone="info">Changed. You can sign in with {change.data.user.email} now.</FormAlert> : null}
       <FormAlert>{change.isError && !change.error.issues?.length ? change.error.message : null}</FormAlert>
 
       <Field label="New email" errors={errors.email}>
@@ -661,7 +680,7 @@ export function SettingsPage() {
         </div>
       </SettingsSection>
 
-      <SettingsSection id="email" title="Email" intro="Changing it sends a link to the new address to confirm it.">
+      <SettingsSection id="email" title="Email" intro="For signing in. Any address works, even a made-up one.">
         <EmailForm user={user} />
       </SettingsSection>
 

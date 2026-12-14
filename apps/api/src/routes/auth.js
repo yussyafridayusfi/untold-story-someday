@@ -74,8 +74,8 @@ router.post('/register', registerLimiter, validate({ body: registerBody }), asyn
     throw err;
   }
 
-  // The account works straight away; the app reminds them until the link is opened.
-  await sendVerificationEmail(db, user);
+  // No confirmation email: any address works, even a made-up one. Confirming is optional, from
+  // Settings, and only matters for getting letters by email.
   setSessionCookie(res, user.id, 0);
   res.status(201).json(await authPayload(user));
 });
@@ -147,8 +147,8 @@ router.post(
 );
 
 /**
- * Change the sign-in email. Needs the current password. The new address starts unverified and gets
- * a fresh confirmation link; the account keeps working meanwhile, like after sign-up.
+ * Change the sign-in email. Needs the current password. The new address starts unconfirmed and
+ * nothing is sent to it; confirming stays optional, like after sign-up.
  */
 router.post(
   '/email',
@@ -194,12 +194,11 @@ router.post(
       }
     });
 
-    await sendVerificationEmail(db, user, { changed: true });
     res.json(await authPayload(user));
   },
 );
 
-// Opened from the emailed link. No sign-in needed: the link may be opened on another device.
+// Optional: only for getting letters by email. Opened from the emailed link. No sign-in needed: the link may be opened on another device.
 router.post(
   '/verify-email',
   validate({ body: z.object({ token: z.string().trim().min(16).max(200) }) }),
@@ -210,6 +209,7 @@ router.post(
   },
 );
 
+// Sends the confirmation link, only when asked from Settings.
 router.post('/verify-email/resend', verifyResendLimiter, requireAuth, async (req, res) => {
   const [user] = await db.select(publicUserColumns).from(users).where(eq(users.id, req.userId)).limit(1);
   if (!user) throw unauthorized();

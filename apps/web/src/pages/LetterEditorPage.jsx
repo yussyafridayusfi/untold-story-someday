@@ -428,7 +428,7 @@ function LetterForm({ letter, user, settings, timeZone, onClose, focusBody }) {
                   ? 'A copy arrives by email on its day.'
                   : emailConfirmed
                     ? 'It opens here in the tower on its day.'
-                    : 'It opens here in the tower. Confirm your email to also get it by mail.'}
+                    : 'It opens here in the tower. Confirm your email in Settings to also get it by mail.'}
               </span>
             </span>
           </label>

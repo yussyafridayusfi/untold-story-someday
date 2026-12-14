@@ -155,10 +155,15 @@
   margin-top: 16px;
 }
 
-.jar-form {
-  display: grid;
-  gap: 14px;
-  max-width: 560px;
+.jar-own__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.jar-own__actions .own-calls__full {
+  margin: 0;
 }
 
 .jar-own__body {

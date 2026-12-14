@@ -50,8 +50,8 @@ export function RegisterPage() {
 
   return (
     <AuthCard
-      title="Create your account"
-      intro="Your entries and letters are private to you."
+      title="Create your little world"
+      intro="This is your little world. Only you know what you're going through, and only you will ever see what you keep here."
       footer={
         <>
           Already have an account?{' '}
@@ -64,7 +64,11 @@ export function RegisterPage() {
       <FormAlert>{register.isError && !register.error.issues.length ? register.error.message : null}</FormAlert>
 
       <form className="form" onSubmit={submit} noValidate>
-        <Field label="What should we call you?" errors={errors.displayName}>
+        <Field
+          label="What should we call you?"
+          errors={errors.displayName}
+          hint="Any name you like. It doesn't have to be your real one."
+        >
           {(a11y) => (
             <input
               {...a11y}
@@ -90,7 +94,11 @@ export function RegisterPage() {
             />
           )}
         </Field>
-        <Field label="Email" errors={errors.email} hint="We'll send a link to confirm it's yours.">
+        <Field
+          label="Email"
+          errors={errors.email}
+          hint="Only for signing in. It doesn't have to be a real one (something like me@example.com works), and we won't send it anything."
+        >
           {(a11y) => (
             <input {...a11y} className="input" type="email" autoComplete="email" value={form.email} onChange={set('email')} />
           )}

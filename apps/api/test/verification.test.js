@@ -1,4 +1,4 @@
-// Usernames (sign in with either username or email) and email verification.
+// Usernames (sign in with either username or email) and the optional email confirmation.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { eq } from 'drizzle-orm';
@@ -64,45 +64,60 @@ describe('usernames', () => {
   });
 });
 
-describe('email verification', () => {
-  test('a new account works right away and is emailed a link that verifies it once', async () => {
+/** Asks for a confirmation link, the way the Settings button does. */
+async function askForLink(account) {
+  const r = await call('/auth/verify-email/resend', { method: 'POST', cookie: account.cookie });
+  assert.equal(r.status, 204);
+}
+
+describe('email confirmation (optional)', () => {
+  test('sign-up sends no email, and the account works right away', async () => {
     const account = await register();
     assert.equal(account.json.user.emailVerifiedAt, null);
+    assert.equal(outbox.some((m) => m.to === account.email), false, 'nothing is sent at sign-up');
+    assert.equal((await call('/auth/me', { cookie: account.cookie })).status, 200);
+  });
 
-    const token = tokenFor(account.email);
+  test('changing the email sends nothing either', async () => {
+    const account = await register();
+    const email = newEmail();
+    const r = await call('/auth/email', { method: 'POST', cookie: account.cookie, body: { currentPassword: PASSWORD, email } });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(outbox.some((m) => m.to === email), false);
+  });
+
+  // Every call to /verify-email/resend counts against its limit (5 per 15 minutes); this file makes 5.
+  test('a link asked for from Settings confirms once; asking again replaces it', async () => {
+    const account = await register();
+    await askForLink(account);
+    const first = tokenFor(account.email);
+    await askForLink(account);
+    const second = tokenFor(account.email);
+    assert.notEqual(first, second);
+
     const [row] = await db.select({ hash: users.emailVerifyTokenHash }).from(users).where(eq(users.id, account.json.user.id));
-    assert.ok(row.hash && row.hash !== token, 'only a hash of the token is stored');
+    assert.ok(row.hash && row.hash !== second, 'only a hash of the token is stored');
 
-    const ok = await call('/auth/verify-email', { method: 'POST', body: { token } });
+    assert.equal((await call('/auth/verify-email', { method: 'POST', body: { token: first } })).status, 400);
+    const ok = await call('/auth/verify-email', { method: 'POST', body: { token: second } });
     assert.equal(ok.status, 200, JSON.stringify(ok.json));
     const me = await call('/auth/me', { cookie: account.cookie });
     assert.ok(me.json.user.emailVerifiedAt);
 
-    const again = await call('/auth/verify-email', { method: 'POST', body: { token } });
+    const again = await call('/auth/verify-email', { method: 'POST', body: { token: second } });
     assert.equal(again.status, 400, 'a used link does not work twice');
-  });
-
-  test('an expired or made-up link is refused', async () => {
-    const account = await register();
-    const token = tokenFor(account.email);
-    await db.update(users).set({ emailVerifyExpiresAt: new Date(Date.now() - 1000) }).where(eq(users.id, account.json.user.id));
-    assert.equal((await call('/auth/verify-email', { method: 'POST', body: { token } })).status, 400);
-    assert.equal((await call('/auth/verify-email', { method: 'POST', body: { token: 'x'.repeat(43) } })).status, 400);
-  });
-
-  test('resending replaces the old link, and stops once verified', async () => {
-    const account = await register();
-    const first = tokenFor(account.email);
-
-    const resent = await call('/auth/verify-email/resend', { method: 'POST', cookie: account.cookie });
-    assert.equal(resent.status, 204);
-    const second = tokenFor(account.email);
-    assert.notEqual(first, second);
-    assert.equal((await call('/auth/verify-email', { method: 'POST', body: { token: first } })).status, 400);
-    assert.equal((await call('/auth/verify-email', { method: 'POST', body: { token: second } })).status, 200);
 
     const done = await call('/auth/verify-email/resend', { method: 'POST', cookie: account.cookie });
     assert.equal(done.status, 409);
     assert.equal((await call('/auth/verify-email/resend', { method: 'POST' })).status, 401);
+  });
+
+  test('an expired or made-up link is refused', async () => {
+    const account = await register();
+    await askForLink(account);
+    const token = tokenFor(account.email);
+    await db.update(users).set({ emailVerifyExpiresAt: new Date(Date.now() - 1000) }).where(eq(users.id, account.json.user.id));
+    assert.equal((await call('/auth/verify-email', { method: 'POST', body: { token } })).status, 400);
+    assert.equal((await call('/auth/verify-email', { method: 'POST', body: { token: 'x'.repeat(43) } })).status, 400);
   });
 });

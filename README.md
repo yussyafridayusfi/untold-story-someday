@@ -31,7 +31,7 @@ Images are in [`docs/images/`](docs/images/). To take them again from the runnin
 ![The Memory collection: memory cards with mood-coloured tape, filtered by mood](docs/images/study.png)
 
 - Your memories, shown as a scrapbook of tilted cards with mood-coloured tape.
-- Search them, and filter them by mood.
+- Search them, and filter them by mood. The mood chips sit on one row (it scrolls sideways), with search, tag and dates on one line below.
 
 ![The entry editor: a pinned question card, the mood grid, the energy battery and the save status beside the room signs](docs/images/entry-editor.png)
 
@@ -84,7 +84,7 @@ Images are in [`docs/images/`](docs/images/). To take them again from the runnin
 
 - A jar full of folded notes. **Pick one**: a hand reaches in, lifts a note and unfolds it, with where the thought comes from underneath. Under reduced motion the note just appears.
 - "Pick another" never gives the same note twice in a row; "Put it back" closes it.
-- Add notes of your own (up to 50). Only you ever pick them, and you can take them out again.
+- **Add a note of your own** opens a pop-up (a bottom sheet on phones). Up to 50; only you ever pick them, and you can take them out again.
 
 ### The post office: Messages you may read
 
@@ -98,7 +98,7 @@ Images are in [`docs/images/`](docs/images/). To take them again from the runnin
 - **Your profile:**
   - pick one of 8 pixel characters (it's you on the island);
   - your name, username and a bio of up to 280 characters.
-- **Your account:** change your email (the new address needs confirming) or your password, and set your time zone.
+- **Your account:** change your email or your password, and set your time zone. Confirming your email is optional, with a button here; it only matters for getting letters by email.
 - **Your companion:** its kind and name, plus switches for quests and celebrations.
 - **Support and data:**
   - a person you trust, shown in Find support;
@@ -110,7 +110,8 @@ Images are in [`docs/images/`](docs/images/). To take them again from the runnin
 
 ![The sign-in page](docs/images/sign-in.png)
 
-- Sign in with a username or an email. New accounts confirm their email by link.
+- Sign in with a username or an email.
+- Sign-up tells you this is your little world, that any name will do, and that the email doesn't have to be real (it's only for signing in). Nothing is emailed at sign-up.
 - You're signed out automatically when idle, after a warning.
 
 ### Taking the screenshots
@@ -291,7 +292,7 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 
 - **Sign up** creates the user, their settings row and 12 default moods in one transaction. The browser's time zone becomes the default for the calendar.
 - **Usernames** are 3 to 20 lowercase letters, numbers, dots or underscores, unique, and can be changed in Settings. People sign in with their username **or** their email in one box (anything with an @ is treated as an email). After a sign-out, the sign-in page fills in the last username used on that browser (only the username is kept; never the password). Accounts made before usernames existed got one from their email (`new@mail.com` → `new`, with `_2` and so on when two clash).
-- **Email confirmation:** sign-up emails a link (`/verify-email?token=…`, valid 48 hours, works once). The account can be used straight away; until the link is opened, the app shows a reminder with **Send it again**. Only a SHA-256 hash of the token is stored. Accounts made before this existed count as confirmed.
+- **Email confirmation is optional.** Nothing is sent at sign-up or when the email changes, and there's no reminder banner, so a made-up address is fine. Only someone who wants letters by email presses **Send me a link to confirm it** in Settings; the link (`/verify-email?token=…`) is valid 48 hours and works once. Only a SHA-256 hash of the token is stored. Accounts made before this existed count as confirmed.
 - **Sending email:** set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE` and `MAIL_FROM` for any SMTP provider, and `APP_URL` for where links point. With `SMTP_HOST` empty (the default), nothing is sent: in development the API prints each email, link included, in its terminal. Production refuses to start without `SMTP_HOST`.
 - **Passwords** need at least 10 characters with a lowercase letter, an uppercase letter, a number and a symbol (max 72 bytes, bcrypt's limit). They're hashed with bcrypt (cost 12). The sign-up form shows the rules as a live checklist, and the API enforces the same rules.
 - **Sessions** are a JWT in an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production) and expire after **5 minutes of inactivity** (`SESSION_MINUTES`). Every API call slides the expiry forward. The web app warns you in the last minute ("Stay signed in"), then signs you out and says why. Whatever the activity, a session ends **12 hours after sign-in** (`SESSION_MAX_HOURS`), so a stolen cookie can't be kept alive forever.
@@ -304,14 +305,14 @@ Every path below lives under **`/api`**: `POST /auth/login` is `POST /api/auth/l
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| POST | `/auth/register` | `{ email, username, password, displayName, timezone? }` → 201 `{ user, settings, session }` + cookie, and emails a confirmation link. A taken username is a 409 on `username` |
+| POST | `/auth/register` | `{ email, username, password, displayName, timezone? }` → 201 `{ user, settings, session }` + cookie. Sends no email. A taken username is a 409 on `username` |
 | POST | `/auth/login` | `{ login, password }` (username or email) → `{ user, settings, session }` + cookie |
 | POST | `/auth/verify-email` | `{ token }` from the emailed link → `{ verified: true }`; 400 when unknown, used or expired. No sign-in needed |
-| POST | `/auth/verify-email/resend` | 204 and a new link (the old one stops working); 409 when already confirmed |
+| POST | `/auth/verify-email/resend` | sends a confirmation link (Settings' button): 204, and any older link stops working; 409 when already confirmed |
 | POST | `/auth/logout` | 204, clears the cookie |
 | GET | `/auth/me` | current user, or 401 |
 | POST | `/auth/password` | `{ currentPassword, newPassword }` → 204 + a new cookie; other sessions end. A wrong current password is a 400 on `currentPassword` |
-| POST | `/auth/email` | `{ currentPassword, email }` → `{ user, settings, session }`; the new address starts unconfirmed and gets a fresh link. A wrong password is a 400 on `currentPassword`, the same email a 400 on `email`, and a taken one a 409 on `email` |
+| POST | `/auth/email` | `{ currentPassword, email }` → `{ user, settings, session }`; the new address starts unconfirmed and nothing is sent to it. A wrong password is a 400 on `currentPassword`, the same email a 400 on `email`, and a taken one a 409 on `email` |
 | GET | `/settings` | `{ user, settings }` |
 | PATCH | `/settings` | any of `{ displayName, username, bio, persona, timezone, defaultLetterEmail, theme, accent, companionKind, companionName, questsEnabled, celebrationsEnabled, companionChatter, supportContact }`; an empty `defaultLetterEmail` clears it, and an empty or blank `supportContact` is stored as `null`; a taken `username` is a 409; `bio` is up to 280 characters (empty clears it) and `persona` is one of `sprout, ember, tide, plum, moss, dusk, honey, frost` → `{ user, settings }`. `theme` and `accent` are still accepted but no longer used |
 | GET | `/export` | everything you own as one JSON download (`format: 4`): account, settings, moods, entries with mood and tags, letters in full, check-ins, quests and achievements, your voicemails (with category) and your own jar notes. No password hash |
@@ -409,7 +410,7 @@ New → Web Service → this repository, runtime Node, free instance type.
 
 Leave `VITE_API_URL` and `WEB_ORIGIN` unset: the app then calls its own address. `TRUST_PROXY` defaults to `1` in production, which suits Render. Production refuses to start without `SMTP_HOST` or `CRON_SECRET`, or with the example `JWT_SECRET`.
 
-Once it's live, open `https://<name>.onrender.com/health` (`{ "ok": true }`), then sign up. The confirmation email should arrive through Brevo.
+Once it's live, open `https://<name>.onrender.com/health` (`{ "ok": true }`), then sign up, and press **Send me a link to confirm it** in Settings. The email should arrive through Brevo.
 
 ### 4. Scheduler (cron-job.org)
 
@@ -448,6 +449,7 @@ A call that hits a sleeping server may time out while it wakes up. That's fine: 
 17. **See the whole island** (built; waiting for the owner's check): the HUD is a strip along the top and the quests fold behind the ⭐, so no card covers a house; on a computer the whole island fits between the HUD and the dialogue. Drag to look around, pinch (or ctrl + scroll on a trackpad) to zoom, or use − / + / "Whole island" under the map and the `+` `-` `0` keys; tapping still walks, and walking out of view brings the camera back to you
 18. **Voicemails and the post office** (built): Calls became **Voicemails you may need**, and the post office offers **Messages you may read**
 19. **Room to breathe, the mailbox and the jar house** (built; waiting for the owner's check): a bigger island (34×20) where every house has a free tile all round and room for its sign; a mailbox with a count in front of the tower when letters have arrived, and Mailbox / Write tabs in the tower; voicemail chests on a shelf per category, with "Leave a voicemail" in a pop-up; and the **jar house**, a jar of notes to pick from, with your own private notes
+20. **Owner's fixes after Phase 19** (built; waiting for the owner's check): the jar's note form moved into a pop-up; one "Leave a voicemail" button instead of two; the study's filters on one tidy line; sign-up without email confirmation, saying any name and any email will do. Listed in [docs/ISSUES-CHANGELOG.md](docs/ISSUES-CHANGELOG.md)
 
 
 ## Not built yet

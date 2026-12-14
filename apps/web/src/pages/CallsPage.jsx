@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { Field, FormAlert } from '../components/Form.jsx';
+import { FormSheet } from '../components/FormSheet.jsx';
 import { SectionError, SectionLoading } from '../components/QueryStatus.jsx';
 import { SupportSheet } from '../components/SupportSheet.jsx';
 import { callSteps, formatCallTime, treasureField } from '../features/calls/calls.js';
@@ -252,8 +253,8 @@ function LeaveVoicemailForm({ onAdded, onCancel }) {
   };
 
   return (
-    <form className="voicemail-sheet__form" onSubmit={submit} noValidate>
-      <div className="voicemail-sheet__body">
+    <form className="form-sheet__form" onSubmit={submit} noValidate>
+      <div className="form-sheet__body">
         {add.isError && !add.error.issues?.length ? <FormAlert>{add.error.message}</FormAlert> : null}
         <Field label="Title" errors={serverErrors.title} hint="Up to 60 characters">
           {(props) => <input {...props} className="input" value={values.title} onChange={set('title')} maxLength={60} required />}
@@ -294,7 +295,7 @@ function LeaveVoicemailForm({ onAdded, onCancel }) {
           )}
         </Field>
       </div>
-      <div className="voicemail-sheet__footer">
+      <div className="form-sheet__footer">
         <button type="submit" className="btn btn--primary" disabled={add.isPending}>
           {add.isPending ? 'Adding…' : 'Add this voicemail'}
         </button>
@@ -306,35 +307,18 @@ function LeaveVoicemailForm({ onAdded, onCancel }) {
   );
 }
 
-/**
- * The "Leave a voicemail" pop-up: a modal dialog (a bottom sheet on phones). Escape or Cancel close it,
- * and focus goes back to the button that opened it.
- */
+/** The "Leave a voicemail" pop-up. */
 function LeaveVoicemailSheet({ open, onClose, onAdded }) {
-  const dialogRef = useRef(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-
   return (
-    <dialog ref={dialogRef} className="voicemail-sheet" aria-labelledby="voicemail-sheet-title" onClose={onClose}>
-      <header className="voicemail-sheet__header">
-        <p className="page__eyebrow">The phone booth</p>
-        <h2 id="voicemail-sheet-title" className="voicemail-sheet__title">
-          Leave a voicemail
-        </h2>
-        <p className="voicemail-sheet__intro">
-          A voice note from someone you love, or one you recorded for yourself. It stays in your Google Drive; only the
-          link is saved here.
-        </p>
-      </header>
-      {/* A fresh form each time it opens. */}
-      {open ? <LeaveVoicemailForm onAdded={onAdded} onCancel={onClose} /> : null}
-    </dialog>
+    <FormSheet
+      open={open}
+      onClose={onClose}
+      eyebrow="The phone booth"
+      title="Leave a voicemail"
+      intro="A voice note from someone you love, or one you recorded for yourself. It stays in your Google Drive; only the link is saved here."
+    >
+      <LeaveVoicemailForm onAdded={onAdded} onCancel={onClose} />
+    </FormSheet>
   );
 }
 
@@ -420,6 +404,7 @@ export function CallsPage() {
   const shelves = shelvesOf(field);
   const canAdd = calls.data ? calls.data.calls.length < calls.data.limit : false;
 
+  // One "Leave a voicemail" button, at the top where it's always seen.
   const leaveButton = (
     <button
       type="button"
@@ -521,10 +506,11 @@ export function CallsPage() {
             </section>
           ) : null}
 
-          <div className="voicemail-actions voicemail-actions--end">
-            {leaveButton}
-            {anyOpened ? <ResetTreasures /> : null}
-          </div>
+          {anyOpened ? (
+            <div className="voicemail-actions voicemail-actions--end">
+              <ResetTreasures />
+            </div>
+          ) : null}
 
           <LeaveVoicemailSheet
             open={leaving}

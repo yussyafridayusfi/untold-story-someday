@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { Field, FormAlert } from '../components/Form.jsx';
+import { FormSheet } from '../components/FormSheet.jsx';
 import { SectionError, SectionLoading } from '../components/QueryStatus.jsx';
 import { RoomHeader } from '../components/RoomHeader.jsx';
 import { SupportSheet } from '../components/SupportSheet.jsx';
@@ -79,47 +80,39 @@ function NoteCard({ note, cardRef, onAnother, onPutBack, busy }) {
 
 const EMPTY_NOTE = { body: '', source: '' };
 
-function AddNoteForm({ canAdd, limit }) {
+/** The form inside the "Add a note of your own" pop-up. `onAdded` runs once it's saved. */
+function AddNoteForm({ onAdded, onCancel }) {
   const add = useAddNote();
   const [values, setValues] = useState(EMPTY_NOTE);
-  const [added, setAdded] = useState('');
   const serverErrors = fieldErrors(add.error);
   const set = (key) => (e) => setValues((v) => ({ ...v, [key]: e.target.value }));
 
-  if (!canAdd) {
-    return <p className="own-calls__full">You’ve added {limit} notes, the most there’s room for. Remove one to add another.</p>;
-  }
-
   const submit = (e) => {
     e.preventDefault();
-    setAdded('');
-    add.mutate(values, {
-      onSuccess: () => {
-        setValues(EMPTY_NOTE);
-        setAdded('Your note is in the jar.');
-      },
-    });
+    add.mutate(values, { onSuccess: onAdded });
   };
 
   return (
-    <form className="jar-form" onSubmit={submit} noValidate>
-      {add.isError && !add.error.issues?.length ? <FormAlert>{add.error.message}</FormAlert> : null}
-      <Field label="Your note" errors={serverErrors.body} hint={`${400 - values.body.length} characters left`}>
-        {(props) => (
-          <textarea {...props} className="input" rows={3} value={values.body} onChange={set('body')} maxLength={400} required />
-        )}
-      </Field>
-      <Field label="Where it’s from (optional)" errors={serverErrors.source} hint="A book, a person, a day you remember…">
-        {(props) => <input {...props} className="input" value={values.source} onChange={set('source')} maxLength={120} />}
-      </Field>
-      <div className="panel__actions">
+    <form className="form-sheet__form" onSubmit={submit} noValidate>
+      <div className="form-sheet__body">
+        {add.isError && !add.error.issues?.length ? <FormAlert>{add.error.message}</FormAlert> : null}
+        <Field label="Your note" errors={serverErrors.body} hint={`${400 - values.body.length} characters left`}>
+          {(props) => (
+            <textarea {...props} className="input" rows={3} value={values.body} onChange={set('body')} maxLength={400} required />
+          )}
+        </Field>
+        <Field label="Where it’s from (optional)" errors={serverErrors.source} hint="A book, a person, a day you remember…">
+          {(props) => <input {...props} className="input" value={values.source} onChange={set('source')} maxLength={120} />}
+        </Field>
+      </div>
+      <div className="form-sheet__footer">
         <button type="submit" className="btn btn--primary" disabled={add.isPending || !values.body.trim()}>
           {add.isPending ? 'Adding…' : 'Drop it in the jar'}
         </button>
+        <button type="button" className="btn btn--ghost" onClick={onCancel}>
+          Cancel
+        </button>
       </div>
-      <p className="own-calls__added" role="status">
-        {added}
-      </p>
     </form>
   );
 }
@@ -157,6 +150,8 @@ export function JarPage() {
   const [note, setNote] = useState(null);
   const [error, setError] = useState(null);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState('');
   const cardRef = useRef(null);
   const pickButtonRef = useRef(null);
   const run = useRef(0);
@@ -267,9 +262,30 @@ export function JarPage() {
 
           <section className="own-calls" aria-labelledby="own-notes-title">
             <h2 id="own-notes-title" className="section-title">
-              Add a note of your own
+              Your own notes
             </h2>
             <p className="own-calls__intro">Something you want to find again on a hard day. Only you will ever pick these.</p>
+            <div className="jar-own__actions">
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => {
+                  setAdded('');
+                  setAdding(true);
+                }}
+                disabled={jar.data.mine.length >= jar.data.limit}
+              >
+                Add a note of your own
+              </button>
+              {jar.data.mine.length >= jar.data.limit ? (
+                <p className="own-calls__full">
+                  You’ve added {jar.data.limit} notes, the most there’s room for. Remove one to add another.
+                </p>
+              ) : null}
+            </div>
+            <p className="own-calls__added" role="status">
+              {added}
+            </p>
             {jar.data.mine.length ? (
               <ul className="own-calls__list" aria-label="Your notes">
                 {jar.data.mine.map((n) => (
@@ -277,8 +293,23 @@ export function JarPage() {
                 ))}
               </ul>
             ) : null}
-            <AddNoteForm canAdd={jar.data.mine.length < jar.data.limit} limit={jar.data.limit} />
           </section>
+
+          <FormSheet
+            open={adding}
+            onClose={() => setAdding(false)}
+            eyebrow="The jar house"
+            title="Add a note of your own"
+            intro="Something you want to find again on a hard day. Only you will ever pick these."
+          >
+            <AddNoteForm
+              onAdded={() => {
+                setAdding(false);
+                setAdded('Your note is in the jar.');
+              }}
+              onCancel={() => setAdding(false)}
+            />
+          </FormSheet>
         </>
       )}
 

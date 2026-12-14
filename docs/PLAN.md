@@ -27,6 +27,7 @@ The work is split into phases. **After each phase, stop so the owner can check i
 | 17 | See the whole island: no panel covers a house; drag, pinch and zoom | built, waiting for the owner's check |
 | 18 | Voicemails you may need (renamed from Calls); the post office: Messages you may read | built |
 | 19 | Room to breathe on a bigger island, Voicemail by category, the letter mailbox, the jar house | built, waiting for the owner's check |
+| 20 | Owner's fixes after 19: jar note pop-up, one voicemail button, tidy study filters, sign-up without email confirmation | built, waiting for the owner's check |
 
 Notes for each finished phase are in `docs/implementation-timeline/`.
 
@@ -431,6 +432,28 @@ Decided with the owner:
   - tower tabs by keyboard;
   - jar animation, with and without reduced motion;
   - the voicemail pop-up (Escape, focus) and the 375px bottom sheet.
+
+---
+
+## Phase 20: Owner's fixes after Phase 19
+
+The owner checked Phase 19 and sent four issues (screenshots). Each one is also listed in `docs/ISSUES-CHANGELOG.md`.
+
+1. **The jar's "Add a note of your own" form sat open on the page.** It becomes a button that opens a pop-up, like "Leave a voicemail".
+   - The pop-up is shared: `components/FormSheet.jsx` (a `<dialog>` with `showModal()`, a bottom sheet on phones). The CSS moved from `calls.css` (`.voicemail-sheet`) to `index.css` (`.form-sheet`), and the voicemail pop-up uses it too.
+   - The section is now "Your own notes": the intro, the button (disabled at 50, with the limit message), the "Your note is in the jar." status, and the list.
+2. **Two "Leave a voicemail" buttons did the same thing.** Only the top one stays; the bottom row keeps "Close all the chests", shown once a chest has been opened.
+3. **The study's filters looked untidy.** `journal.css`:
+   - the mood chips are one row that scrolls sideways (with room for focus rings);
+   - search, tag, from and to sit on one line, each 44px tall so the labels line up (flex, not the old two-column grid under 1100px);
+   - on phones (≤560px): search, then tag, then the two dates side by side.
+4. **Sign-up.**
+   - The card says "Create your little world" and "This is your little world. Only you know what you're going through, and only you will ever see what you keep here."
+   - The name hint says any name will do; the email hint says it doesn't have to be real (something like me@example.com) and that nothing is sent to it.
+   - **No email confirmation.** `POST /auth/register` and `POST /auth/email` no longer send a link, and the reminder banner (`VerifyEmailBanner`) is gone.
+   - Confirming stays possible but optional: Settings → Email has **Send me a link to confirm it** (the existing `/auth/verify-email/resend`). It only matters for letters by email, which still go to the account's own address only once it's confirmed, so the app never emails a made-up address that belongs to somebody else.
+
+Tests: `verification.test.js` checks that sign-up and an email change send nothing, and that a link asked for from Settings confirms once, replaces older links, and expires.
 
 ---
 

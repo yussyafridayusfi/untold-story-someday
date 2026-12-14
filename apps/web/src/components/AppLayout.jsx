@@ -1,5 +1,4 @@
 import { Outlet, useLocation, useOutletContext } from 'react-router';
-import { VerifyEmailBanner } from './VerifyEmailBanner.jsx';
 import { useIdleSignOut } from '../features/auth/useIdleSignOut.js';
 
 function IdleWarning({ secondsLeft, onStay }) {
@@ -33,7 +32,6 @@ export function AppLayout() {
       </a>
       <main id="main" className={onIsland ? 'main main--island' : 'main'} tabIndex={-1}>
         <IdleWarning secondsLeft={secondsLeft} onStay={staySignedIn} />
-        <VerifyEmailBanner user={me.user} />
         <Outlet context={me} />
       </main>
     </div>

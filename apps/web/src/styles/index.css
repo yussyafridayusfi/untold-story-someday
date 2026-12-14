@@ -354,35 +354,6 @@ button:disabled {
   color: var(--info-text);
 }
 
-/* ---------- Email confirmation reminder ---------- */
-
-.verify-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  margin-bottom: 18px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--info-soft);
-  color: var(--info-text);
-}
-
-.verify-banner__text {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.verify-banner__error {
-  font-weight: 600;
-}
-
-.verify-banner__actions {
-  display: flex;
-  gap: 8px;
-}
-
 /* ---------- Auth pages ---------- */
 
 .auth {
@@ -655,5 +626,95 @@ a.room-sign:active {
   .spinner {
     animation: none;
     border-top-color: var(--border-strong);
+  }
+}
+
+/* ---------- Form pop-up (voicemail, jar note) ---------- */
+
+/* A parchment card in the middle, a bottom sheet on phones. */
+.form-sheet {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 3px solid var(--panel-edge);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 6px 0 var(--panel-shadow);
+  overflow: hidden;
+}
+
+.form-sheet[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.form-sheet::backdrop {
+  background: var(--scrim);
+}
+
+.form-sheet__header {
+  padding: 18px 20px 12px;
+  border-bottom: 2px solid var(--panel-edge);
+}
+
+.form-sheet__header .page__eyebrow {
+  margin: 0;
+}
+
+.form-sheet__title {
+  margin: 2px 0 6px;
+  font-family: var(--font-pixel);
+  font-size: 1.35rem;
+}
+
+.form-sheet__intro {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.form-sheet__form {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.form-sheet__body {
+  display: grid;
+  gap: 14px;
+  padding: 16px 20px;
+  overflow-y: auto;
+}
+
+.form-sheet__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 20px 16px;
+  border-top: 2px solid var(--panel-edge);
+}
+
+@media (max-width: 600px) {
+  .form-sheet {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    max-height: 92dvh;
+    border-radius: 16px 16px 0 0;
+    border-bottom: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .form-sheet[open] {
+    animation: form-sheet-in 200ms ease-out;
+  }
+
+  @keyframes form-sheet-in {
+    from {
+      transform: translateY(16px);
+      opacity: 0;
+    }
   }
 }
