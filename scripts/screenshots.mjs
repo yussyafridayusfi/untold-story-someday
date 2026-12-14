@@ -31,8 +31,12 @@ const SHOTS = [
   ['garden', '/calendar', DESKTOP],
   ['paint-shed', '/moods', DESKTOP],
   ['tower', '/letters', DESKTOP],
-  ['letter-editor', '/letters', DESKTOP, (page) => page.locator('.draft-tray__item').first().click({ timeout: 5000 })],
+  ['letter-editor', '/letters#write', DESKTOP, (page) => page.locator('.draft-tray__item').first().click({ timeout: 5000 })],
   ['phone-booth', '/calls', DESKTOP],
+  ['jar', '/jar', DESKTOP, async (page) => {
+    await page.getByRole('button', { name: 'Pick one' }).click();
+    await page.getByRole('button', { name: 'Pick another' }).waitFor({ timeout: 8000 });
+  }],
   ['settings-profile', '/settings', DESKTOP],
 ];
 

@@ -1,3 +1,4 @@
+import { DEFAULT_CATEGORY } from './categories.js';
 import { playbackSteps } from './drive.js';
 
 // The ready-made chests. Their recordings live in one shared Google Drive folder (CALLS_DRIVE_FOLDER
@@ -8,11 +9,24 @@ import { playbackSteps } from './drive.js';
 //
 // Keys are stored with each opening (call_openings.call_key), so don't rename one once it's live.
 // They must be lowercase letters, numbers and dashes, starting with a letter.
+// `category` is the shelf the chest sits on (categories.js).
 export const READY_CALLS = [
-  { key: 'cant-sleep', title: "When you can't sleep", caller: 'A stranger who stays up late', topic: "Can't sleep" },
-  { key: 'a-burden', title: 'When you feel like a burden', caller: "Someone who's glad you're here", topic: 'Feeling like a burden' },
-  { key: 'too-much', title: 'When today was too much', caller: 'A friend on a slow evening', topic: 'Today was too much' },
-  { key: 'proud-of-you', title: "When nobody said they're proud of you", caller: 'An old neighbour', topic: 'Needing to hear it' },
+  { key: 'cant-sleep', title: "When you can't sleep", caller: 'A stranger who stays up late', topic: "Can't sleep", category: 'general' },
+  {
+    key: 'a-burden',
+    title: 'When you feel like a burden',
+    caller: "Someone who's glad you're here",
+    topic: 'Feeling like a burden',
+    category: 'general',
+  },
+  { key: 'too-much', title: 'When today was too much', caller: 'A friend on a slow evening', topic: 'Today was too much', category: 'general' },
+  {
+    key: 'proud-of-you',
+    title: "When nobody said they're proud of you",
+    caller: 'An old neighbour',
+    topic: 'Needing to hear it',
+    category: 'general',
+  },
 ];
 
 /** The key a person's own call is opened under (call_openings.call_key). */
@@ -38,7 +52,7 @@ export function pickRecording(key, files, { played = [], random = Math.random, k
 
 /**
  * Every chest on the field, ready-made first, in one shape:
- * { key, title, caller, topic, playable, own, id?, driveFileId?, opened }.
+ * { key, title, caller, topic, category, playable, own, id?, driveFileId?, opened }.
  * Ready-made chests are playable when the folder has at least one recording.
  */
 export function treasureField({ ready = READY_CALLS, own = [], opened = [], recordings = [] }) {
@@ -52,6 +66,7 @@ export function treasureField({ ready = READY_CALLS, own = [], opened = [], reco
       caller: c.callerName,
       topic: c.title,
       driveFileId: c.driveFileId,
+      category: c.category ?? DEFAULT_CATEGORY,
       playable: true,
       own: true,
       opened: openedKeys.has(ownCallKey(c.id)),

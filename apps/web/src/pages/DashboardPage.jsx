@@ -9,6 +9,7 @@ import { buildNode, fill, moodWeight, timeOfDay } from '../features/companion/sc
 import { pickPrompt } from '../features/entries/prompts.js';
 import { Hud } from '../features/island/Hud.jsx';
 import { Island } from '../features/island/Island.jsx';
+import { PLACE_STANDS } from '../features/island/islandMap.js';
 import { useMoods } from '../features/moods/useMoods.js';
 import { ACHIEVEMENT_TEXT } from '../features/progress/achievements.js';
 import { useCheckin, useHome, useMarkSeen } from '../features/progress/useHome.js';
@@ -147,7 +148,8 @@ function IslandScene({ user, settings, home, moods }) {
   const onArrive = useCallback(
     (placeKey) => {
       if (!settings.companionChatter) {
-        const to = { study: '/journal', garden: '/calendar', paint: '/moods', attic: '/letters' }[placeKey];
+        // Every house opens its own page; home has none (it's the island itself).
+        const to = PLACE_STANDS.find((p) => p.key === placeKey)?.to;
         if (to) navigate(to);
         return;
       }
@@ -172,6 +174,7 @@ function IslandScene({ user, settings, home, moods }) {
         decorations={home.decorations}
         persona={user.persona}
         companionKind={companion.kind}
+        mailbox={home.mailbox}
         onArrive={onArrive}
         walkRequest={walkRequest}
       >

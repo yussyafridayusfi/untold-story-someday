@@ -93,8 +93,16 @@ const PLACE_LINES = {
       : 'The tower keeps letters for future you. They wait here until their day comes.',
   ],
   phone: () => [
-    'The phone booth. Some voices are waiting in here for the days you need them.',
-    "If today is a lot, there's a call in here that might help. No need to say anything back.",
+    'The phone booth. Some voicemails are waiting in here for the days you need them.',
+    "If today is a lot, there's a voicemail in here that might help. No need to say anything back.",
+  ],
+  post: () => [
+    'The post office. Notes from kind hands, waiting to be read whenever you like.',
+    'Each one is picked at random. Want to read one?',
+  ],
+  jar: () => [
+    'The jar house. A jar of little notes, some from kind strangers, some from you.',
+    "Reach in and pick one. There's no wrong note to draw.",
   ],
   home: () => ["Home sweet home. Want to tell me how you're doing?", 'Our little house. Shall we have a chat?'],
 };
@@ -105,6 +113,8 @@ const PLACE_GO = {
   paint: { label: 'Go in', action: { type: 'go', to: '/moods' } },
   attic: { label: 'Climb the tower', action: { type: 'go', to: '/letters' } },
   phone: { label: 'Step inside', action: { type: 'go', to: '/calls' } },
+  post: { label: 'Read a message', action: { type: 'go', to: '/messages' } },
+  jar: { label: 'Pick a note', action: { type: 'go', to: '/jar' } },
 };
 
 // The study is also the way into the whole Memory collection, now that the menu doesn't list it.

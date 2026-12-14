@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { IslandCanvas } from './IslandCanvas.jsx';
 import { MAP_H, MAP_W, MAX_SCALE, boundAxis, clamp, frameLayout, zoomAround } from './camera.js';
-import { PLACE_SIGNS, PLACE_STANDS, PLACES, START, TILE, buildIsland, placeAt } from './islandMap.js';
+import { MAILBOX, PLACE_SIGNS, PLACE_STANDS, PLACES, START, TILE, buildIsland, placeAt } from './islandMap.js';
 import { findPath } from './pathfind.js';
 import { spriteUrl } from './sprites.js';
 
@@ -9,6 +9,8 @@ const STEP_MS = 170;
 // A press that moves further than this is a drag (look around), not a tap (walk there).
 const DRAG_SLOP = 8;
 const ZOOM_STEP = 1.25;
+// Below this tile size (px) the signs show only the place's name.
+const SIGN_DETAIL_CELL = 26;
 const KEY_DIRS = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
@@ -35,6 +37,33 @@ function playerSprite(dir, frame, persona) {
 const distance = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y);
 const midpoint = ([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
+/** A small wooden mailbox on a post with a letter sticking out, drawn at 16×16 like the tiles. */
+function MailboxArt() {
+  return (
+    <svg className="island__mailbox-art" viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
+      <rect x="7" y="9" width="2" height="7" fill="#6b4226" />
+      <rect x="2" y="5" width="12" height="5" fill="#5a3b22" />
+      <rect x="3" y="6" width="10" height="3" fill="#a8693a" />
+      <rect className="island__mailbox-letter" x="5" y="1" width="7" height="5" fill="#fdf3df" />
+      <path className="island__mailbox-letter" d="M5 1h1v1h1v1h3V2h1V1h1v1h-1v1h-1v1H7V3H6V2H5z" fill="#c9a77c" />
+      <rect x="13" y="4" width="1" height="3" fill="#c0392b" />
+    </svg>
+  );
+}
+
+/** What the mailbox says, for the tower's place button. */
+function MailboxNote({ arrived, arriving }) {
+  const parts = [];
+  if (arrived) parts.push(`${arrived} ${arrived === 1 ? 'letter' : 'letters'} arrived`);
+  if (arriving) parts.push(`${arriving} arriving this week`);
+  return (
+    <span className="pill-btn__mail">
+      <span aria-hidden="true">✉️ {arrived || ''}</span>
+      <span className="visually-hidden">, {parts.join(', ')}</span>
+    </span>
+  );
+}
+
 const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
 /**
@@ -43,8 +72,10 @@ const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia
  * Drag to look around, pinch (or ctrl + scroll, or the zoom buttons, or + and -) to zoom.
  * `walkRequest` ({ key, nonce }) walks to a place from outside, e.g. a quest card.
  */
-export function Island({ decorations, persona, companionKind, onArrive, walkRequest, children }) {
-  const island = useMemo(() => buildIsland(decorations), [decorations]);
+export function Island({ decorations, persona, companionKind, mailbox, onArrive, walkRequest, children }) {
+  const arrived = mailbox?.ready?.length ?? 0;
+  const arriving = mailbox?.soon?.length ?? 0;
+  const island = useMemo(() => buildIsland(decorations, { lettersWaiting: arrived > 0 }), [decorations, arrived]);
   const frameRef = useRef(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0, screenHeight: 0, hudRoom: 0, dialogueRoom: 0 });
   const [player, setPlayer] = useState({ x: START[0], y: START[1], dir: 'down', frame: 0 });
@@ -263,7 +294,9 @@ export function Island({ decorations, persona, companionKind, onArrive, walkRequ
     if (!cancelled && g?.kind === 'tap' && pointers.current.size === 0) {
       const tx = Math.floor((point.x - cam.x) / cell);
       const ty = Math.floor((point.y - cam.y) / cell);
-      const place = placeAt(tx, ty);
+      // The mailbox belongs to the tower: tapping it walks to the tower's door.
+      const onMailbox = (arrived || arriving) && tx === MAILBOX[0] && ty === MAILBOX[1];
+      const place = onMailbox ? PLACE_STANDS.find((p) => p.key === 'attic') : placeAt(tx, ty);
       walkTo(place ? place.stand : [tx, ty]);
     }
     // After a pinch, the finger still down does nothing until it lifts too.
@@ -343,13 +376,28 @@ export function Island({ decorations, persona, companionKind, onArrive, walkRequ
             <span
               key={sign.key}
               className="island__sign"
-              style={{ left: sign.x * cell, top: sign.y * cell, fontSize: Math.max(11, Math.round(cell * 0.3)) }}
+              style={{ left: sign.x * cell, top: sign.y * cell, fontSize: Math.max(10, Math.round(cell * 0.3)) }}
               aria-hidden="true"
             >
               <span className="island__sign-label">{sign.label}</span>
-              <span className="island__sign-page">{sign.page}</span>
+              {/* Zoomed far out, the name alone keeps neighbouring signs from running into each other. */}
+              {cell >= SIGN_DETAIL_CELL ? <span className="island__sign-page">{sign.page}</span> : null}
             </span>
           ))}
+          {arrived || arriving ? (
+            <span
+              className={arrived ? 'island__mailbox' : 'island__mailbox island__mailbox--soon'}
+              style={sprite(...MAILBOX)}
+              aria-hidden="true"
+            >
+              <MailboxArt />
+              {arrived ? (
+                <span className="island__mailbox-count" style={{ fontSize: Math.max(10, Math.round(cell * 0.38)) }}>
+                  {arrived}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
           <img
             className="island__sprite island__sprite--buddy"
             src={spriteUrl(companionKind ?? 'cat', 0, { mirror: buddy.dir === 'right' })}
@@ -408,6 +456,7 @@ export function Island({ decorations, persona, companionKind, onArrive, walkRequ
         {Object.entries(PLACES).map(([key, place]) => (
           <button key={key} type="button" className="pill-btn" onClick={() => walkTo(PLACE_STANDS.find((p) => p.key === key).stand)}>
             {place.label} <span className="pill-btn__sub">{place.page}</span>
+            {key === 'attic' && (arrived || arriving) ? <MailboxNote arrived={arrived} arriving={arriving} /> : null}
           </button>
         ))}
       </nav>

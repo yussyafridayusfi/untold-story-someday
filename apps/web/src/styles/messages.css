@@ -1,0 +1,18 @@
+/* Messages you may read: one random note on a parchment card, with another on request. */
+.message-card {
+  margin: 0;
+  max-width: 36rem;
+  padding: 1.5rem;
+  display: grid;
+  gap: 1rem;
+  border: 2px solid var(--ink, #3b2f22);
+  border-radius: 6px;
+  background: var(--panel, #fbf5e6);
+  color: var(--ink, #3b2f22);
+}
+
+.message-card__text {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.6;
+}

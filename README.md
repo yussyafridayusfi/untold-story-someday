@@ -1,6 +1,6 @@
 # untold story, someday
 
-A private, multi-user journal that looks like a small pixel game. Each person gets their own island, **My little world**. They walk around it, a companion asks how they are, and each building on the island is a part of the journal: memories, a mood calendar, their emotions, letters to their future self, and recorded calls for hard moments.
+A private, multi-user journal that looks like a small pixel game. Each person gets their own island, **My little world**. They walk around it, a companion asks how they are, and each building on the island is a part of the journal: memories, a mood calendar, their emotions, letters to their future self, voicemails for hard moments, and a jar of little notes to pick from.
 
 It's built to be gentle. There are no streaks and no "you missed a day". Quests are optional and reset quietly, and every heavy moment offers **Find support**.
 
@@ -22,6 +22,7 @@ Images are in [`docs/images/`](docs/images/). To take them again from the runnin
 - **The companion** (a cat or another animal, picked on the first visit) asks how you are in a scripted dialogue and saves your answer as a check-in.
 - **Under the map:** the last 14 days of moods and your newest memories.
 - **Celebrations** are small and respect reduced motion. Achievements add decorations to the island.
+- **A mailbox by the tower.** When a letter to yourself has arrived, a small mailbox with a count stands in front of the tower and the tower's window glows. A faint mailbox with no number means one arrives within a week. Every house has room around it, so no sign covers another house.
 
 <img src="docs/images/island-phone.png" alt="The island on a phone, close-up and following the person" width="300">
 
@@ -60,20 +61,35 @@ Images are in [`docs/images/`](docs/images/). To take them again from the runnin
 
 ![The Time capsule: letters on shelves, ready to open, sealed with wax, opened, and a drafts tray](docs/images/tower.png)
 
-- Letters to your future self sit on shelves: ready to open (glowing), sealed with wax ("opens in 11 months"), opened, and a drafts tray.
+- Two tabs: **Mailbox** and **Write to future me**. The tower opens on Mailbox when a letter has arrived or arrives within a week.
+- **Mailbox** holds the shelves: ready to open (glowing), arriving soon (within a week), sealed with wax ("opens in 11 months") and opened.
+- **Write to future me** holds the ways to start a new letter and the drafts tray.
 - On its day, a letter opens in the app. It's also emailed to you if you chose "Email it to me".
 
 ![The letter editor: writing-prompt chips, the date it opens and "Email it to me"](docs/images/letter-editor.png)
 
 - **The letter editor** saves drafts on its own, offers writing-prompt chips, and lets you pick the day the letter opens.
 
-### The phone booth: Calls you may need
+### The phone booth: Voicemails you may need
 
-![Calls you may need: a field of pixel treasure chests, one open with a call card](docs/images/phone-booth.png)
+![Voicemails you may need: treasure chests on a shelf for each category, with Leave a voicemail](docs/images/phone-booth.png)
 
-- A field of treasure chests. Opening one rings a recorded call ("{caller} is calling…"), and nothing plays until you answer.
-- People can add up to 10 calls of their own from a Google Drive link.
+- Treasure chests on a shelf for each category. Opening one shows "A voicemail from {caller}", and nothing plays until you press Listen.
+- **Leave a voicemail** opens a pop-up (a bottom sheet on phones) to add one of your own from a Google Drive link, with its category. Up to 10.
 - The page says these are recordings, not a live line, and "Find support" is always there.
+
+### The jar house: Notes you may pick
+
+![Notes you may pick: a pixel jar full of folded notes, and a picked note with its source](docs/images/jar.png)
+
+- A jar full of folded notes. **Pick one**: a hand reaches in, lifts a note and unfolds it, with where the thought comes from underneath. Under reduced motion the note just appears.
+- "Pick another" never gives the same note twice in a row; "Put it back" closes it.
+- Add notes of your own (up to 50). Only you ever pick them, and you can take them out again.
+
+### The post office: Messages you may read
+
+- A short note picked at random from a gentle list. "Another message" picks a different one, and nothing is sent or saved.
+- "Find support" is always there.
 
 ### Settings and profile
 
@@ -267,7 +283,7 @@ Open <http://localhost:5173> and create an account. Check the API with <http://l
 | `npm run db:migrate` | Apply pending migrations in `apps/api/drizzle/` |
 | `npm run db:generate` | After editing `schema.js`: write a new migration (run `npx drizzle-kit generate --name=<name>` inside `apps/api` to name it) |
 | `npm run db:studio` | Browse the database in Drizzle Studio |
-| `npm run calls:check -w apps/api` | Check the Calls you may need Drive folder: it opens for anyone with the link, holds at least one recording, and each recording opens |
+| `npm run calls:check -w apps/api` | Check the Voicemails you may need Drive folder: it opens for anyone with the link, holds at least one recording, and each recording opens |
 | `npm test` | API integration tests (`apps/api/test/`), then the web unit tests. The API tests use the database in `DATABASE_URL`, create accounts under `@auth-test.invalid` and delete them afterwards. The web tests (Vitest, `apps/web/src/**/*.test.js`) cover the companion's dialogue rules, the island map and its camera, and need no server |
 | `npm run backup` | `bash scripts/backup.sh`: dump to `backups/` (see the script header for options and restore) |
 
@@ -298,13 +314,13 @@ Every path below lives under **`/api`**: `POST /auth/login` is `POST /api/auth/l
 | POST | `/auth/email` | `{ currentPassword, email }` → `{ user, settings, session }`; the new address starts unconfirmed and gets a fresh link. A wrong password is a 400 on `currentPassword`, the same email a 400 on `email`, and a taken one a 409 on `email` |
 | GET | `/settings` | `{ user, settings }` |
 | PATCH | `/settings` | any of `{ displayName, username, bio, persona, timezone, defaultLetterEmail, theme, accent, companionKind, companionName, questsEnabled, celebrationsEnabled, companionChatter, supportContact }`; an empty `defaultLetterEmail` clears it, and an empty or blank `supportContact` is stored as `null`; a taken `username` is a 409; `bio` is up to 280 characters (empty clears it) and `persona` is one of `sprout, ember, tide, plum, moss, dusk, honey, frost` → `{ user, settings }`. `theme` and `accent` are still accepted but no longer used |
-| GET | `/export` | everything you own as one JSON download (`format: 2`): account, settings, moods, entries with mood and tags, letters in full, check-ins, quests and achievements. No password hash |
+| GET | `/export` | everything you own as one JSON download (`format: 4`): account, settings, moods, entries with mood and tags, letters in full, check-ins, quests and achievements, your voicemails (with category) and your own jar notes. No password hash |
 | GET | `/checkins` | `?from&to` → `{ items }`, newest first |
 | POST | `/checkins` | `{ moodId?, intensity?, energyLevel?, note? }` → 201 `{ checkin, earned }`; a mood, your own words (note, up to 280 characters), or both; dated on your own today; completes the `check_mood` quest. Words alone don't change today's mood on the island |
 | DELETE | `/checkins/:id` | 204 |
 | GET | `/progress` | `{ quests, achievements, decorations, totals }`; achievements earned before this existed are added quietly (already seen) |
 | POST | `/progress/achievements/seen` | `{ keys }` → 204, after the celebration was shown |
-| GET | `/home` | the island in one call: day of year, chapter and its title, days since the last visit, today's mood, quests, 14-day mood journey, 4 recent memories, letters ready to open, unseen achievements, decorations |
+| GET | `/home` | the island in one call: day of year, chapter and its title, days since the last visit, today's mood, quests, 14-day mood journey, 4 recent memories, letters ready to open, `mailbox: { ready, soon }` (letters arrived and unopened, and letters arriving within 7 days, each `{ id, subject, deliverAt }`, never the body), unseen achievements, decorations |
 | GET | `/health` | `{ ok: true }` when the DB answers |
 | GET | `/moods` | all your moods in order, archived included, each with `entryCount` (entries ever), `last30Count` (entries and check-ins together over today and the 29 days before, in your time zone) and `lastUsedAt` (the last day, `YYYY-MM-DD`, an entry or check-in used it, not counting future-dated entries; `null` if never) |
 | POST | `/moods` | `{ name, emoji, color }` → 201; added at the end; 409 if the name exists |
@@ -326,11 +342,15 @@ Every path below lives under **`/api`**: `POST /auth/login` is `POST /api/auth/l
 | POST | `/letters/:id/open` | once its day has come (`due`, `sending`, `sent` or `failed`): records the first `openedAt` and returns the letter, with `writtenOn` and `writtenMood`; 409 before then |
 | POST | `/letters/:id/cancel` | a scheduled letter goes back to a draft |
 | DELETE | `/letters/:id` | 204; anything except a letter being sent |
-| GET | `/calls` | `{ calls, opened, limit, recordings }`: your own calls (`{ id, title, callerName, driveFileId, createdAt }`), the keys of chests you've opened, the limit (10), and the shared folder's recordings (`{ status: 'ready' \| 'empty' \| 'unreachable', files: [{ id, name }] }`) |
-| POST | `/calls` | `{ title, callerName, driveLink }` → 201. The link must be a Drive file link (`/file/d/<id>/…`, `open?id=`, `uc?id=`) that opens for anyone (checked with Drive first: 400 on `driveLink` if it won't open, 503 if Drive didn't answer); only the id is saved. 409 past 10 |
+| GET | `/calls` | `{ calls, opened, limit, recordings }`: your own voicemails (`{ id, title, callerName, driveFileId, category, createdAt }`), the keys of chests you've opened, the limit (10), and the shared folder's recordings (`{ status: 'ready' \| 'empty' \| 'unreachable', files: [{ id, name }] }`) |
+| POST | `/calls` | `{ title, callerName, driveLink, category? }` → 201. `category` is one of the voicemail categories (`general` for now, the default; anything else is a 400). The link must be a Drive file link (`/file/d/<id>/…`, `open?id=`, `uc?id=`) that opens for anyone (checked with Drive first: 400 on `driveLink` if it won't open, 503 if Drive didn't answer); only the id is saved. 409 past 10 |
 | DELETE | `/calls/:id` | 204; also forgets that its chest was opened |
 | POST | `/calls/open` | `{ key }`: a ready-made key or `user:<id>` (404 for someone else's). Opening twice changes nothing |
-| POST | `/calls/reset` | 204; every chest closes again, the calls stay |
+| POST | `/calls/reset` | 204; every chest closes again, the voicemails stay |
+| GET | `/jar` | `{ total, mine, limit }`: how many notes you can pick (shared plus yours), your own notes (`{ id, body, source, createdAt }`) and the limit (50) |
+| GET | `/jar/pick?avoid=<id>` | one random note from the shared ones and yours (never someone else's) → `{ id, body, source, mine }`; not `avoid` while another exists |
+| POST | `/jar` | `{ body, source? }` → 201; `body` 1–400 characters, `source` up to 120. 409 past 50 |
+| DELETE | `/jar/:id` | 204 for your own note; 404 for a shared note or someone else's |
 | POST | `/internal/letters/deliver` | for the scheduler, not people: needs `Authorization: Bearer <CRON_SECRET>`, and anything else (or no `CRON_SECRET` set) is a 404. Emails up to 20 due letters → `{ sent, retried, failed }` |
 
 Tags are stored lowercased without a leading `#` (at most 10 per entry, 30 characters each). An archived mood stays on entries that already have it but can't be newly picked. Search (`q`) matches title or text, case-insensitive, with `%` and `_` taken literally.
@@ -339,7 +359,7 @@ A letter's `phase` is one of `draft`, `scheduled` (still editable), `sealed` (in
 
 **Letter emails** (`apps/api/src/lib/letterDelivery.js`): each run first puts letters left in `sending` for over 15 minutes back in the queue (a run that died), then claims up to 20 due letters with a recipient in one `UPDATE … FOR UPDATE SKIP LOCKED`, so two runs never send the same letter. Each is emailed ("A letter from you, written on Friday, 11 December 2026", the letter, and a link to it in the app). Success sets `sent` and `sent_at`; a failure saves `last_error` and tries again on the next run, up to 5 tries, then stops at `failed`. Only counts are logged, never letter text or addresses. In the app, "Email it to me" is on for new letters once the account's email is confirmed (the address from Settings → "Send letters to"); with an unconfirmed email it is off, with a hint to confirm it. Any other address can be typed in.
 
-**Calls you may need** (`apps/api/src/lib/drive.js`): the ready-made chests play a random recording from one Google Drive folder, `CALLS_DRIVE_FOLDER` (the shared `untold-audio-call` folder by default). Share the folder as "Anyone with the link" and put the audio files (mp3, m4a, aac, wav, ogg, opus, webm or flac) directly in it. A file whose name starts with a chest's key (`cant-sleep`, `a-burden`, `too-much`, `proud-of-you`, for example `cant-sleep-2.mp3`) plays only from that chest; any other file can come from any chest. The API reads the folder through Drive's public folder view (no API key) and remembers it for 10 minutes (1 minute after a problem). With no recordings, the chests say "Still being recorded". Check the folder with `npm run calls:check -w apps/api`: it fails unless the folder opens and holds at least one recording, then checks each file opens.
+**Voicemails you may need** (`apps/api/src/lib/drive.js`): the ready-made chests play a random recording from one Google Drive folder, `CALLS_DRIVE_FOLDER` (the shared `untold-audio-call` folder by default). Share the folder as "Anyone with the link" and put the audio files (mp3, m4a, aac, wav, ogg, opus, webm or flac) directly in it. A file whose name starts with a chest's key (`cant-sleep`, `a-burden`, `too-much`, `proud-of-you`, for example `cant-sleep-2.mp3`) plays only from that chest; any other file can come from any chest. The API reads the folder through Drive's public folder view (no API key) and remembers it for 10 minutes (1 minute after a problem). With no recordings, the chests say "Still being recorded". Check the folder with `npm run calls:check -w apps/api`: it fails unless the folder opens and holds at least one recording, then checks each file opens.
 
 To try it locally: set `CRON_SECRET` in `.env` (32+ characters), restart the API, seal a letter a few minutes ahead, wait, then run `curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:4000/api/internal/letters/deliver`. With `SMTP_HOST` empty, the email is printed in the API terminal. `deliverAt` is an ISO time with an offset; the web app reads and writes it in the time zone from the user's settings.
 
@@ -426,9 +446,11 @@ A call that hits a sleeping server may time out while it wakes up. That's fine: 
 15. **Calls you may need** (done): ☎️ in the menu opens a field of pixel treasure chests. Opening one lifts the lid (with a few sparkles), then a phone-style card says "{caller} is calling…" with Answer and Not now; nothing plays until Answer. The call has a timer, pause/play and a progress bar, and falls back to Drive's own player if ours can't play the file. Ready-made chests play a random recording from the shared Drive folder; people can add up to 10 calls of their own from a Drive link, which is checked before it's saved. Opened chests stay open until "Reset treasures". The page says these are recordings, not a live line, and "Find support" is always there
 16. **One island** (built; waiting for the owner's check): no menu: the island is the map. Calls has its own building, the phone booth, and every room starts with wooden signs ("← My little world › The study › A memory") that also hold the editors' save status. Every room uses the island's parchment palette, wooden buttons and paper inputs, whatever the device's dark mode; the theme and accent pickers are gone. Settings opens on **Your profile**: pick one of 8 pixel characters (it's you on the island and on your HUD card), your name, username and a short bio shown under your name on the island. You can also change your email (with your password; the new one needs confirming) and your password, and sign out there or with the 🚪 next to the ⚙️ on the island
 17. **See the whole island** (built; waiting for the owner's check): the HUD is a strip along the top and the quests fold behind the ⭐, so no card covers a house; on a computer the whole island fits between the HUD and the dialogue. Drag to look around, pinch (or ctrl + scroll on a trackpad) to zoom, or use − / + / "Whole island" under the map and the `+` `-` `0` keys; tapping still walks, and walking out of view brings the camera back to you
+18. **Voicemails and the post office** (built): Calls became **Voicemails you may need**, and the post office offers **Messages you may read**
+19. **Room to breathe, the mailbox and the jar house** (built; waiting for the owner's check): a bigger island (34×20) where every house has a free tile all round and room for its sign; a mailbox with a count in front of the tower when letters have arrived, and Mailbox / Write tabs in the tower; voicemail chests on a shelf per category, with "Leave a voicemail" in a pop-up; and the **jar house**, a jar of notes to pick from, with your own private notes
 
 
 ## Not built yet
 
-- Calls: a phone booth on the island, and transcripts for people who can't listen right now. The Drive folder is read from Drive's public folder page, which Google could change; `npm run calls:check` shows when it stops working.
+- Voicemails: the owner's real categories (only "For any day" for now), and transcripts for people who can't listen right now. The Drive folder is read from Drive's public folder page, which Google could change; `npm run calls:check` shows when it stops working.
 - Letter emails are sent to whatever address is on the letter. Only the account's own address is checked (by the confirmation link); another address isn't asked to confirm first.

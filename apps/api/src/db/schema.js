@@ -224,6 +224,9 @@ export const userCalls = pgTable(
     title: text('title').notNull(),
     callerName: text('caller_name').notNull(),
     driveFileId: text('drive_file_id').notNull(),
+    // Which shelf of chests it sits on (VOICEMAIL_CATEGORIES in lib/validators.js). Not a DB enum, so
+    // categories can change without a migration.
+    category: text('category').notNull().default('general'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -243,6 +246,28 @@ export const callOpenings = pgTable(
     openedAt: timestamp('opened_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.callKey] })],
+);
+
+// The jar house: little notes to pick at random. Curated notes (no owner) are seeded from
+// db/jarNotes.js and everyone can pick them; a person's own notes are only ever picked by them.
+export const jarNotes = pgTable(
+  'jar_notes',
+  {
+    id: id(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    // Curated notes only: a stable name, so seeding updates them in place.
+    key: text('key').unique(),
+    body: text('body').notNull(),
+    source: text('source'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('jar_notes_user_id_idx').on(t.userId),
+    check('jar_notes_body_length', sql`char_length(${t.body}) BETWEEN 1 AND 400`),
+    check('jar_notes_source_length', sql`char_length(${t.source}) <= 120`),
+    // A note is either curated (a key, no owner) or someone's own (an owner, no key).
+    check('jar_notes_curated_or_own', sql`(${t.userId} is null) <> (${t.key} is null)`),
+  ],
 );
 
 // Relations (for drizzle's relational query API).

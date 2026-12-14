@@ -9,6 +9,8 @@ import { JournalPage } from './pages/JournalPage.jsx';
 import { LetterEditorPage } from './pages/LetterEditorPage.jsx';
 import { LettersPage } from './pages/LettersPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
+import { JarPage } from './pages/JarPage.jsx';
+import { MessagesPage } from './pages/MessagesPage.jsx';
 import { MoodsPage } from './pages/MoodsPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
@@ -42,6 +44,8 @@ export const router = createBrowserRouter([
           { path: 'letters', element: <LettersPage /> },
           { path: 'letters/:letterId', element: <LetterEditorPage /> },
           { path: 'calls', element: <CallsPage /> },
+          { path: 'messages', element: <MessagesPage /> },
+          { path: 'jar', element: <JarPage /> },
           { path: 'settings', element: <SettingsPage /> },
         ],
       },

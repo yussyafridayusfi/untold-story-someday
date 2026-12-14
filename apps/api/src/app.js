@@ -13,6 +13,7 @@ import calendarRouter from './routes/calendar.js';
 import { callsRouter } from './routes/calls.js';
 import checkinsRouter from './routes/checkins.js';
 import homeRouter from './routes/home.js';
+import jarRouter from './routes/jar.js';
 import { internalRouter } from './routes/internal.js';
 import progressRouter from './routes/progress.js';
 import lettersRouter from './routes/letters.js';
@@ -73,6 +74,7 @@ export function createApp(options = {}) {
   api.use('/calendar', calendarRouter);
   api.use('/letters', lettersRouter);
   api.use('/calls', callsRouter(options));
+  api.use('/jar', jarRouter);
   api.use('/settings', settingsRouter);
   api.use('/export', exportRouter);
   api.use('/checkins', checkinsRouter);

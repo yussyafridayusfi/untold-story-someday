@@ -4,6 +4,7 @@ import { Field, FormAlert } from '../components/Form.jsx';
 import { SectionError, SectionLoading } from '../components/QueryStatus.jsx';
 import { SupportSheet } from '../components/SupportSheet.jsx';
 import { callSteps, formatCallTime, treasureField } from '../features/calls/calls.js';
+import { DEFAULT_CATEGORY, VOICEMAIL_CATEGORIES, shelvesOf } from '../features/calls/categories.js';
 import { parseDriveLink } from '../features/calls/drive.js';
 import { useAddCall, useCalls, useOpenCall, useRemoveCall, useResetCalls } from '../features/calls/useCalls.js';
 import { fieldErrors } from '../lib/api.js';
@@ -90,7 +91,7 @@ function Chest({ call, lifting, sparkle, onOpen }) {
   );
 }
 
-/** The phone screen: an incoming call, then the call itself. Audio starts only after Answer. */
+/** The phone screen: a voicemail waiting, then playing it. Audio starts only after Listen. */
 function CallScreen({ call, onAnswer, onClose }) {
   const dialogRef = useRef(null);
   const audioRef = useRef(null);
@@ -124,8 +125,8 @@ function CallScreen({ call, onAnswer, onClose }) {
 
   const statusLine = {
     incoming: 'A recorded message',
-    live: current?.kind === 'embed' ? 'Playing through Google Drive' : !current ? 'This recording can’t be played' : playing ? 'On the call' : 'Paused',
-    ended: 'The call has ended',
+    live: current?.kind === 'embed' ? 'Playing through Google Drive' : !current ? 'This recording can’t be played' : playing ? 'Playing' : 'Paused',
+    ended: 'That’s the whole message',
   }[stage];
 
   return (
@@ -140,7 +141,7 @@ function CallScreen({ call, onAnswer, onClose }) {
         <CallerAvatar />
       </div>
       <h2 id="call-screen-title" className="call-screen__caller">
-        {stage === 'incoming' ? `${call.caller} is calling…` : call.caller}
+        {stage === 'incoming' ? `A voicemail from ${call.caller}` : call.caller}
       </h2>
       <p className="call-screen__title">{call.title}</p>
       <p className="call-screen__status" role="status">
@@ -176,7 +177,7 @@ function CallScreen({ call, onAnswer, onClose }) {
             max={Number.isFinite(duration) && duration > 0 ? Math.floor(duration) : 0}
             step="1"
             value={Math.floor(time)}
-            aria-label="Position in the call"
+            aria-label="Position in the voicemail"
             aria-valuetext={`${formatCallTime(time)} of ${formatCallTime(duration)}`}
             onChange={(e) => {
               if (audioRef.current) audioRef.current.currentTime = Number(e.target.value);
@@ -210,7 +211,7 @@ function CallScreen({ call, onAnswer, onClose }) {
           <>
             {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
             <button type="button" className="btn call-btn call-btn--answer" onClick={answer} autoFocus>
-              Answer
+              Listen
             </button>
             <button type="button" className="btn btn--ghost" onClick={hangUp}>
               Not now
@@ -218,7 +219,7 @@ function CallScreen({ call, onAnswer, onClose }) {
           </>
         ) : (
           <button type="button" className="btn call-btn call-btn--end" onClick={hangUp}>
-            {stage === 'ended' ? 'Back to the chests' : 'End call'}
+            {stage === 'ended' ? 'Back to the chests' : 'Stop'}
           </button>
         )}
       </div>
@@ -226,11 +227,13 @@ function CallScreen({ call, onAnswer, onClose }) {
   );
 }
 
-function AddCallForm({ canAdd, limit }) {
+const EMPTY_VOICEMAIL = { title: '', callerName: '', driveLink: '', category: DEFAULT_CATEGORY };
+
+/** The form inside the "Leave a voicemail" pop-up. `onAdded(saved)` runs once it's saved. */
+function LeaveVoicemailForm({ onAdded, onCancel }) {
   const add = useAddCall();
-  const [values, setValues] = useState({ title: '', callerName: '', driveLink: '' });
+  const [values, setValues] = useState(EMPTY_VOICEMAIL);
   const [linkTouched, setLinkTouched] = useState(false);
-  const [added, setAdded] = useState('');
 
   const serverErrors = fieldErrors(add.error);
   const linkError =
@@ -239,59 +242,99 @@ function AddCallForm({ canAdd, limit }) {
 
   const submit = (e) => {
     e.preventDefault();
-    setAdded('');
     add.mutate(values, {
       onSuccess: (saved) => {
-        setValues({ title: '', callerName: '', driveLink: '' });
+        setValues(EMPTY_VOICEMAIL);
         setLinkTouched(false);
-        setAdded(`“${saved.title}” is waiting in a new chest.`);
+        onAdded(saved);
       },
     });
   };
 
-  if (!canAdd) {
-    return <p className="own-calls__full">You’ve added {limit} calls, the most there’s room for. Remove one to add another.</p>;
-  }
-
   return (
-    <form className="own-calls__form" onSubmit={submit} noValidate>
-      {add.isError && !add.error.issues?.length ? <FormAlert>{add.error.message}</FormAlert> : null}
-      <Field label="Title" errors={serverErrors.title} hint="Up to 60 characters">
-        {(props) => <input {...props} className="input" value={values.title} onChange={set('title')} maxLength={60} required />}
-      </Field>
-      <Field label="Who is calling?" errors={serverErrors.callerName} hint="Mum, Future me, a friend… up to 30 characters">
-        {(props) => (
-          <input {...props} className="input" value={values.callerName} onChange={set('callerName')} maxLength={30} required />
-        )}
-      </Field>
-      <Field
-        label="Google Drive link"
-        errors={linkError ?? serverErrors.driveLink}
-        hint="In Drive, choose Share, set it to “Anyone with the link”, then copy the link."
-      >
-        {(props) => (
-          <input
-            {...props}
-            className="input"
-            type="url"
-            inputMode="url"
-            placeholder="https://drive.google.com/file/d/…"
-            value={values.driveLink}
-            onChange={set('driveLink')}
-            onBlur={() => setLinkTouched(true)}
-            required
-          />
-        )}
-      </Field>
-      <div className="panel__actions">
+    <form className="voicemail-sheet__form" onSubmit={submit} noValidate>
+      <div className="voicemail-sheet__body">
+        {add.isError && !add.error.issues?.length ? <FormAlert>{add.error.message}</FormAlert> : null}
+        <Field label="Title" errors={serverErrors.title} hint="Up to 60 characters">
+          {(props) => <input {...props} className="input" value={values.title} onChange={set('title')} maxLength={60} required />}
+        </Field>
+        <Field label="Who is calling?" errors={serverErrors.callerName} hint="Mum, Future me, a friend… up to 30 characters">
+          {(props) => (
+            <input {...props} className="input" value={values.callerName} onChange={set('callerName')} maxLength={30} required />
+          )}
+        </Field>
+        <Field
+          label="Google Drive link"
+          errors={linkError ?? serverErrors.driveLink}
+          hint="In Drive, choose Share, set it to “Anyone with the link”, then copy the link."
+        >
+          {(props) => (
+            <input
+              {...props}
+              className="input"
+              type="url"
+              inputMode="url"
+              placeholder="https://drive.google.com/file/d/…"
+              value={values.driveLink}
+              onChange={set('driveLink')}
+              onBlur={() => setLinkTouched(true)}
+              required
+            />
+          )}
+        </Field>
+        <Field label="Category" errors={serverErrors.category} hint="Which shelf of chests it sits on">
+          {(props) => (
+            <select {...props} className="input" value={values.category} onChange={set('category')}>
+              {VOICEMAIL_CATEGORIES.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </div>
+      <div className="voicemail-sheet__footer">
         <button type="submit" className="btn btn--primary" disabled={add.isPending}>
-          {add.isPending ? 'Adding…' : 'Add this call'}
+          {add.isPending ? 'Adding…' : 'Add this voicemail'}
+        </button>
+        <button type="button" className="btn btn--ghost" onClick={onCancel}>
+          Cancel
         </button>
       </div>
-      <p className="own-calls__added" role="status">
-        {added}
-      </p>
     </form>
+  );
+}
+
+/**
+ * The "Leave a voicemail" pop-up: a modal dialog (a bottom sheet on phones). Escape or Cancel close it,
+ * and focus goes back to the button that opened it.
+ */
+function LeaveVoicemailSheet({ open, onClose, onAdded }) {
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  return (
+    <dialog ref={dialogRef} className="voicemail-sheet" aria-labelledby="voicemail-sheet-title" onClose={onClose}>
+      <header className="voicemail-sheet__header">
+        <p className="page__eyebrow">The phone booth</p>
+        <h2 id="voicemail-sheet-title" className="voicemail-sheet__title">
+          Leave a voicemail
+        </h2>
+        <p className="voicemail-sheet__intro">
+          A voice note from someone you love, or one you recorded for yourself. It stays in your Google Drive; only the
+          link is saved here.
+        </p>
+      </header>
+      {/* A fresh form each time it opens. */}
+      {open ? <LeaveVoicemailForm onAdded={onAdded} onCancel={onClose} /> : null}
+    </dialog>
   );
 }
 
@@ -329,12 +372,12 @@ function ResetTreasures() {
   if (!asking) {
     return (
       <button type="button" className="btn btn--ghost btn--small" onClick={() => setAsking(true)}>
-        Reset treasures
+        Close all the chests
       </button>
     );
   }
   return (
-    <div className="confirm" role="group" aria-label="Reset treasures">
+    <div className="confirm" role="group" aria-label="Close all the chests">
       <p>Close all the chests again?</p>
       <div className="panel__actions">
         <button
@@ -362,6 +405,8 @@ export function CallsPage() {
   const [active, setActive] = useState(null);
   const [lifting, setLifting] = useState(null);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [added, setAdded] = useState('');
   const liftTimer = useRef(null);
 
   useEffect(() => () => clearTimeout(liftTimer.current), []);
@@ -372,6 +417,22 @@ export function CallsPage() {
   const recordings = calls.data?.recordings?.files ?? [];
   const field = calls.data ? treasureField({ own: calls.data.calls, opened: calls.data.opened, recordings }) : [];
   const anyOpened = field.some((c) => c.opened);
+  const shelves = shelvesOf(field);
+  const canAdd = calls.data ? calls.data.calls.length < calls.data.limit : false;
+
+  const leaveButton = (
+    <button
+      type="button"
+      className="btn btn--primary"
+      onClick={() => {
+        setAdded('');
+        setLeaving(true);
+      }}
+      disabled={!canAdd}
+    >
+      Leave a voicemail
+    </button>
+  );
 
   const open = (chest) => {
     if (active || lifting) return;
@@ -395,7 +456,7 @@ export function CallsPage() {
       <RoomHeader place="phone" />
       <header className="page__header">
         <p className="page__eyebrow">The treasure field</p>
-        <h1 className="page__title">Calls you may need</h1>
+        <h1 className="page__title">Voicemails you may need</h1>
         <p className="page__intro">
           Each chest holds a short voice message, as if a kind stranger picked up the phone. They’re recordings, not
           a live line, so nobody hears you.
@@ -415,45 +476,64 @@ export function CallsPage() {
         <SectionError error={calls.error} onRetry={calls.refetch} what="the chests" />
       ) : (
         <>
-          <section aria-labelledby="chests-title">
-            <h2 id="chests-title" className="visually-hidden">
-              Chests
-            </h2>
-            <ul className="treasure-field">
-              {field.map((call) => (
-                <Chest
-                  key={call.key}
-                  call={call}
-                  lifting={lifting === call.key}
-                  sparkle={settings?.celebrationsEnabled !== false}
-                  onOpen={open}
-                />
-              ))}
-            </ul>
-            {anyOpened ? (
-              <div className="treasure-field__reset">
-                <ResetTreasures />
-              </div>
+          <div className="voicemail-actions">
+            {leaveButton}
+            {!canAdd ? (
+              <p className="own-calls__full">
+                You’ve added {calls.data.limit} voicemails, the most there’s room for. Remove one to add another.
+              </p>
             ) : null}
-          </section>
+          </div>
+          <p className="voicemail-actions__added" role="status">
+            {added}
+          </p>
 
-          <section className="own-calls" aria-labelledby="own-calls-title">
-            <h2 id="own-calls-title" className="section-title">
-              Add your own call
-            </h2>
-            <p className="own-calls__intro">
-              A voice note from someone you love, or one you recorded for yourself. It’s kept in your Google Drive; only
-              the link is saved here.
-            </p>
-            {calls.data.calls.length ? (
-              <ul className="own-calls__list" aria-label="Your calls">
+          {shelves.map(({ category, chests }) => (
+            <section key={category.key} className="voicemail-shelf" aria-labelledby={`shelf-${category.key}`}>
+              <h2 id={`shelf-${category.key}`} className="voicemail-shelf__title">
+                {category.label}
+              </h2>
+              {category.hint ? <p className="voicemail-shelf__hint">{category.hint}</p> : null}
+              <ul className="treasure-field">
+                {chests.map((call) => (
+                  <Chest
+                    key={call.key}
+                    call={call}
+                    lifting={lifting === call.key}
+                    sparkle={settings?.celebrationsEnabled !== false}
+                    onOpen={open}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+
+          {calls.data.calls.length ? (
+            <section className="own-calls" aria-labelledby="own-calls-title">
+              <h2 id="own-calls-title" className="section-title">
+                Your voicemails
+              </h2>
+              <ul className="own-calls__list" aria-label="Your voicemails">
                 {calls.data.calls.map((call) => (
                   <OwnCallItem key={call.id} call={call} />
                 ))}
               </ul>
-            ) : null}
-            <AddCallForm canAdd={calls.data.calls.length < calls.data.limit} limit={calls.data.limit} />
-          </section>
+            </section>
+          ) : null}
+
+          <div className="voicemail-actions voicemail-actions--end">
+            {leaveButton}
+            {anyOpened ? <ResetTreasures /> : null}
+          </div>
+
+          <LeaveVoicemailSheet
+            open={leaving}
+            onClose={() => setLeaving(false)}
+            onAdded={(saved) => {
+              setLeaving(false);
+              setAdded(`“${saved.title}” is waiting in a new chest.`);
+            }}
+          />
         </>
       )}
 

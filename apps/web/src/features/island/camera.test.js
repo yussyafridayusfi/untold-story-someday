@@ -4,9 +4,9 @@ import { DIALOGUE_ROOM, MAP_H, MAP_W, MIN_SCALE, boundAxis, frameLayout, zoomAro
 describe('the island camera', () => {
   it('fits the whole island between the HUD and the dialogue on a wide screen', () => {
     const hudRoom = 120;
-    const layout = frameLayout({ width: 1200, screenHeight: 900, hudRoom, dialogueRoom: 200 });
+    const layout = frameLayout({ width: 1200, screenHeight: 1000, hudRoom, dialogueRoom: 200 });
     expect(layout.wide).toBe(true);
-    // (900 - 32 - 120 - 170) / 288 ≈ 2.0, width allows 2.5: whole-number 2×.
+    // (1000 - 32 - 120 - 170) / MAP_H ≈ 2.1, width allows 2.2: whole-number 2×.
     expect(layout.defaultScale).toBe(2);
     expect(layout.frameHeight).toBe(hudRoom + MAP_H * 2 + DIALOGUE_ROOM);
     expect(MAP_W * layout.defaultScale).toBeLessThanOrEqual(1200);

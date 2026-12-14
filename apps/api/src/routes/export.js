@@ -5,6 +5,7 @@ import {
   achievements,
   callOpenings,
   entryTags,
+  jarNotes,
   journalEntries,
   letters,
   moodCheckins,
@@ -24,7 +25,8 @@ router.use(requireAuth);
 // Bump when the shape of the file changes, so an importer can tell versions apart.
 // 2: settings carry the companion and personal touches; adds checkins, quests and achievements.
 // 3: adds calls (your own recordings, as Google Drive file ids) and openedCalls.
-const EXPORT_FORMAT = 3;
+// 4: calls carry a category; adds jarNotes (your own notes in the jar house).
+const EXPORT_FORMAT = 4;
 
 /**
  * Everything the account owns, as one JSON file. Sealed letters are included in full: this is the
@@ -136,6 +138,7 @@ router.get('/', async (req, res) => {
         title: userCalls.title,
         callerName: userCalls.callerName,
         driveFileId: userCalls.driveFileId,
+        category: userCalls.category,
         createdAt: userCalls.createdAt,
       })
       .from(userCalls)
@@ -148,6 +151,13 @@ router.get('/', async (req, res) => {
       .where(eq(callOpenings.userId, userId))
       .orderBy(asc(callOpenings.openedAt));
 
+    // Only your own notes: the curated ones belong to the app.
+    const jarRows = await tx
+      .select({ id: jarNotes.id, body: jarNotes.body, source: jarNotes.source, createdAt: jarNotes.createdAt })
+      .from(jarNotes)
+      .where(eq(jarNotes.userId, userId))
+      .orderBy(asc(jarNotes.createdAt));
+
     return {
       account,
       settings: userSettings,
@@ -159,6 +169,7 @@ router.get('/', async (req, res) => {
       achievements: achievementRows,
       calls: callRows,
       openedCalls: openingRows,
+      jarNotes: jarRows,
     };
   });
 

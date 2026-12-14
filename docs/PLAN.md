@@ -25,6 +25,8 @@ The work is split into phases. **After each phase, stop so the owner can check i
 | 15 | Calls you may need: treasure chests with voice messages | done |
 | 16 | One island: no sidebar, one parchment theme for every house, profile (persona, bio, email, password) | built, waiting for the owner's check |
 | 17 | See the whole island: no panel covers a house; drag, pinch and zoom | built, waiting for the owner's check |
+| 18 | Voicemails you may need (renamed from Calls); the post office: Messages you may read | built |
+| 19 | Room to breathe on a bigger island, Voicemail by category, the letter mailbox, the jar house | built, waiting for the owner's check |
 
 Notes for each finished phase are in `docs/implementation-timeline/`.
 
@@ -331,6 +333,104 @@ Two problems on the island, from the owner's screenshot:
   - 375px: drag to the garden, pinch out to the whole island, tap still walks, the D-pad still works;
   - keyboard: `+` `-` `0` and the zoom buttons;
   - reduced motion: no easing.
+
+---
+
+## Phase 19: Room to breathe, Voicemail by category, the mailbox, and the jar house
+The owner asked for four things:
+- **Space on the island.** Home, the study and the post office touch, and the post office's sign covers the study.
+- **Voicemail.** The chests should be grouped by category (the owner sends the categories later), and "Leave a voicemail" should open a pop-up with the add form.
+- **Letters to myself, with notice.** A small icon in front of the tower shows how many letters have arrived. The tower gets a Mailbox menu beside writing.
+- **A new jar house.** A jar full of notes: **Pick one**, a hand lifts a note out, and it unfolds to read. The notes live in the database: curated notes for everyone, plus private notes only their writer can pick.
+
+Decided with the owner:
+- **The jar:** its own house; the post office stays as it is.
+- **The island:** bigger.
+- **Voicemail:** categories plus a pop-up; the `/calls` route and API paths stay.
+- **Notices:** in the app only, with no browser notifications.
+
+### 19a. A bigger island with room around every house (`islandMap.js`)
+- **Size:** about 34 × 20 tiles, from 30 × 18. `camera.js` reads the size, so fit and zoom follow on their own.
+- **Rules,** checked by `islandMap.test.js`:
+  - every building and the garden fence has 1 free tile on each side;
+  - each sign has a clear box, the 2 rows above its house, as wide as the house plus 1 tile each side, with no building or garden in it;
+  - every door is still reachable.
+- **Layout:**
+  - Home, the study and the post office sit in a row with 2-tile gaps.
+  - The jar house sits south of the lane.
+  - The tower and the phone booth stay on the east bank.
+- **Decoration glows** are placed relative to their building (`{ at: 'home', dx, dy }`), so moving a house moves its lamp.
+- **Fix:** with companion chatter off, walking to the phone booth or post office did nothing. The route map is now built from `BUILDINGS`.
+
+### 19b. Voicemail by category, and "Leave a voicemail" in a pop-up (`CallsPage.jsx`)
+- **Categories:**
+  - They live in `features/calls/categories.js`, mirrored in the API's `VOICEMAIL_CATEGORIES`.
+  - Until the owner sends the real ones, there's one placeholder, `general` ("For any day").
+  - Ready-made chests and your own voicemails each carry a category: a new `calls.category` column; `POST /calls` accepts `category`, and an unknown one is a 400.
+- **The page:**
+  - The title and intro, then one section of chests per category.
+  - "Leave a voicemail" opens a `<dialog>` (a bottom sheet on phones) with the existing form plus a Category select.
+  - "Close all the chests" stays at the bottom.
+- **Wording:**
+
+  | Now | Becomes |
+  |---|---|
+  | "{caller} is calling…" | "A voicemail from {caller}" |
+  | Answer | Listen |
+  | End call | Stop |
+  | "Add your own call" | "Leave a voicemail" |
+  | "Reset treasures" | "Close all the chests" |
+
+  "Who is calling?" stays.
+
+### 19c. The mailbox: letters arrived and arriving
+- **API:** `GET /home` adds `mailbox: { ready, soon }`.
+  - **ready:** sealed letters whose day has come and that aren't opened.
+  - **soon:** scheduled letters due within 7 days.
+  - Each carries id, subject and date only, never the body.
+- **On the island,** in front of the tower:
+  - a small envelope on a post, with a bubble showing **how many letters have arrived**;
+  - a faint envelope when one is arriving within 7 days and none has arrived;
+  - nothing otherwise.
+  - Tapping it walks to the tower.
+  - The tower's window glows while a letter waits.
+  - The tower's place button says it for screen readers.
+- **The tower:**
+  - Two tabs: **Mailbox** (Ready to open, Arriving soon, Sealed, Opened) and **Write to future me** (presets and drafts).
+  - `#mailbox` and `#write` pick a tab.
+
+### 19d. The jar house: notes you may pick (`JarPage.jsx`, `routes/jar.js`)
+- **Database:** a `jar_notes` table:
+  - `owner_id` null = curated, otherwise private to that person;
+  - `key`, unique, for curated notes;
+  - `body`, up to 400 characters;
+  - `source`, up to 120 characters.
+- **Curated notes** are in `apps/api/src/db/jarNotes.js` and upserted by `key` when the API starts. Edit that file to add more.
+- **API:**
+  - `GET /jar` → `{ total, mine, limit }`
+  - `GET /jar/pick?avoid=` → one random note from curated + your own
+  - `POST /jar` → your own note, up to 50
+  - `DELETE /jar/:id` → your own only
+  - The export includes your notes.
+- **Page:**
+  - A pixel jar filled with folded notes.
+  - **Pick one:** a hand reaches in, lifts a note out, and it unfolds to show the note and "Source: …". Under reduced motion, the card simply appears.
+  - "Pick another" and "Put it back".
+  - "Add a note of your own" (only you will pick it), with your notes listed and deletable.
+  - Find support.
+
+### Tests and checks
+- **API:**
+  - jar: curated notes are there, pick never returns another user's note, `avoid`, validation, the limit, deleting, export, signed out;
+  - mailbox: ready, soon, neither, and no bodies;
+  - voicemail category.
+- **Web:** map spacing and sign boxes, reachability with the jar, `isArrivingSoon`, the camera numbers.
+- **Browser:**
+  - the island has gaps and clear signs;
+  - the envelope count in front of the tower;
+  - tower tabs by keyboard;
+  - jar animation, with and without reduced motion;
+  - the voicemail pop-up (Escape, focus) and the 375px bottom sheet.
 
 ---
 

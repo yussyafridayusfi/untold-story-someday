@@ -79,16 +79,28 @@ router.get('/', async (req, res) => {
       (select count(*)::int from journal_entries where user_id = ${userId}) as memories,
       (select count(*)::int from letters
         -- Emailed or not (sending, sent, failed), a letter whose day has come waits here until it's opened.
-        where user_id = ${userId} and status <> 'draft' and deliver_at <= now() and opened_at is null) as "lettersReady"
+        where user_id = ${userId} and status <> 'draft' and deliver_at <= now() and opened_at is null) as "lettersReady",
+      -- The mailbox in front of the tower: letters that have arrived, and ones arriving within a week.
+      -- Subjects and dates only; a sealed letter's words stay sealed.
+      (select coalesce(json_agg(r order by r."deliverAt"), '[]'::json) from (
+        select id, subject, deliver_at as "deliverAt" from letters
+        where user_id = ${userId} and status <> 'draft' and deliver_at <= now() and opened_at is null
+      ) r) as "mailboxReady",
+      (select coalesce(json_agg(r order by r."deliverAt"), '[]'::json) from (
+        select id, subject, deliver_at as "deliverAt" from letters
+        where user_id = ${userId} and status = 'scheduled'
+          and deliver_at > now() and deliver_at <= now() + interval '7 days'
+      ) r) as "mailboxSoon"
   `);
 
-  const { year_span: yearSpan, ...story } = rows[0];
+  const { year_span: yearSpan, mailboxReady, mailboxSoon, ...story } = rows[0];
   const [quests, achievements] = await Promise.all([readQuests(db, userId), readAchievements(db, userId)]);
 
   res.json({
     ...story,
     // "365 days" or "366 days", from the interval text.
     daysInYear: parseInt(yearSpan, 10),
+    mailbox: { ready: mailboxReady, soon: mailboxSoon },
     quests,
     unseenAchievements: achievements.filter((a) => a.earned && !a.seen).map((a) => a.key),
     decorations: achievements.filter((a) => a.earned).map((a) => a.decoration),

@@ -1,6 +1,14 @@
 import { createApp } from './app.js';
 import { env } from './config.js';
-import { pool } from './db/index.js';
+import { db, pool } from './db/index.js';
+import { seedJarNotes } from './db/jarNotes.js';
+
+// The jar's curated notes are kept in code; make sure the database has the latest before serving.
+try {
+  await seedJarNotes(db);
+} catch (err) {
+  console.error('Could not seed the jar notes (have the migrations run?):', err.message);
+}
 
 const app = createApp();
 

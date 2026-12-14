@@ -52,6 +52,11 @@ export const displayNameSchema = z
 
 // Kept in step with apps/web/src/features/profile/personas.js.
 export const PERSONA_KEYS = ['sprout', 'ember', 'tide', 'plum', 'moss', 'dusk', 'honey', 'frost'];
+
+// Shelves of voicemail chests. Kept in step with apps/web/src/features/calls/categories.js; the owner
+// will send the real list, and until then everything sits on one shelf.
+export const VOICEMAIL_CATEGORIES = ['general'];
+export const voicemailCategorySchema = z.enum(VOICEMAIL_CATEGORIES, { error: 'Pick one of the categories' });
 export const personaSchema = z.enum(PERSONA_KEYS, { error: 'Pick one of the characters' });
 
 // An empty bio clears it.

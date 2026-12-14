@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { like } from 'drizzle-orm';
 import { createApp } from '../src/app.js';
 import { db, pool } from '../src/db/index.js';
+import { seedJarNotes } from '../src/db/jarNotes.js';
 import { users } from '../src/db/schema.js';
 
 // Every account created by the tests uses this domain and is deleted when the file finishes.
@@ -31,8 +32,13 @@ const driveStandIns = {
  */
 export function useTestServer(options) {
   const server = createApp({ ...driveStandIns, ...options }).listen(0);
+  // The jar's curated notes, as the real server seeds them at start.
+  const seeded = seedJarNotes(db);
   ready = new Promise((resolve) => {
     server.once('listening', () => resolve(`http://127.0.0.1:${server.address().port}`));
+  }).then(async (url) => {
+    await seeded;
+    return url;
   });
   after(async () => {
     await db.delete(users).where(like(users.email, `%${TEST_DOMAIN}`));

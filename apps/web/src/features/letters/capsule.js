@@ -71,6 +71,16 @@ export function sortShelves(letters) {
   return shelves;
 }
 
+/** How far ahead a sealed letter counts as "arriving soon" (the mailbox in front of the tower). */
+export const SOON_DAYS = 7;
+
+/** A sealed letter whose day comes within the next week. */
+export function isArrivingSoon(letter, now = Date.now()) {
+  if (shelfOf(letter) !== 'sealed' || !letter.deliverAt) return false;
+  const at = time(letter.deliverAt);
+  return at > now && at - now <= SOON_DAYS * 24 * 60 * 60 * 1000;
+}
+
 /** "opens in 11 months", "opens tomorrow". */
 export const opensLine = (deliverAt, now = Date.now()) => `opens ${relativeTime(deliverAt, now)}`;
 

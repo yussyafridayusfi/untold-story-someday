@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { defaultRecipient, emailLine, insertPrompt, isHeavyMemory, opensLine, shelfOf, sortShelves, writtenLine } from './capsule.js';
+import {
+  defaultRecipient,
+  emailLine,
+  insertPrompt,
+  isArrivingSoon,
+  isHeavyMemory,
+  opensLine,
+  shelfOf,
+  sortShelves,
+  writtenLine,
+} from './capsule.js';
 
 const DAY = 864e5;
 const NOW = Date.parse('2026-12-10T12:00:00Z');
@@ -119,5 +129,23 @@ describe('insertPrompt', () => {
     const { body, caret } = insertPrompt('First.\n\nLast.', 'Middle:', 8);
     expect(body).toBe('First.\n\nMiddle: \n\nLast.');
     expect(body.slice(0, caret)).toBe('First.\n\nMiddle: ');
+  });
+});
+
+describe('isArrivingSoon', () => {
+  const now = Date.parse('2026-12-14T09:00:00Z');
+  const inDays = (d) => new Date(now + d * 24 * 60 * 60 * 1000).toISOString();
+
+  it('is true for a sealed letter due within the week', () => {
+    expect(isArrivingSoon({ phase: 'scheduled', deliverAt: inDays(3) }, now)).toBe(true);
+    expect(isArrivingSoon({ phase: 'sealed', deliverAt: inDays(0.5) }, now)).toBe(true);
+    expect(isArrivingSoon({ phase: 'scheduled', deliverAt: inDays(7) }, now)).toBe(true);
+  });
+
+  it('is false for letters further off, already arrived, or drafts', () => {
+    expect(isArrivingSoon({ phase: 'scheduled', deliverAt: inDays(8) }, now)).toBe(false);
+    expect(isArrivingSoon({ phase: 'due', deliverAt: inDays(-1) }, now)).toBe(false);
+    expect(isArrivingSoon({ phase: 'draft', deliverAt: inDays(2) }, now)).toBe(false);
+    expect(isArrivingSoon({ phase: 'scheduled', deliverAt: null }, now)).toBe(false);
   });
 });

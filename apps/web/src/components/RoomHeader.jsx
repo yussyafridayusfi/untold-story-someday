@@ -8,7 +8,7 @@ const placeLink = (key) => {
 
 /**
  * The wooden signs at the top of every room: the way back to the island, the place you came through,
- * and the room you're in. `place` is an island place key (study, paint, attic, garden, phone); give
+ * and the room you're in. `place` is an island place key (study, paint, attic, garden, phone, post, jar); give
  * `here` for a page inside that place (an entry inside the study). `children` sit on the right.
  */
 export function RoomHeader({ place, placeTo, here, children }) {

@@ -158,7 +158,7 @@ describe('export', () => {
     assert.equal(r.res.headers.get('cache-control'), 'no-store');
 
     const data = r.json;
-    assert.equal(data.format, 3);
+    assert.equal(data.format, 4);
     assert.ok(Array.isArray(data.checkins) && Array.isArray(data.quests) && Array.isArray(data.achievements));
     assert.equal(data.account.email, carol.email);
     assert.equal(data.settings.timezone, 'Asia/Jakarta');

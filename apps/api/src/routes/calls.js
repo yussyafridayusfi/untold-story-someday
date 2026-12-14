@@ -6,11 +6,11 @@ import { db } from '../db/index.js';
 import { callOpenings, userCalls, users } from '../db/schema.js';
 import { HttpError, conflict, notFound } from '../lib/http-error.js';
 import { cachedFolderAudio, checkDriveFile, parseDriveFolderLink, parseDriveLink } from '../lib/drive.js';
-import { uuidParam } from '../lib/validators.js';
+import { uuidParam, voicemailCategorySchema } from '../lib/validators.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validate } from '../middleware/validate.js';
 
-// "Calls you may need": treasure chests that each hold a short recorded message. The ready-made chests
+// "Voicemails you may need": treasure chests that each hold a short recorded message. The ready-made chests
 // live in the web app (apps/web/src/features/calls/calls.js) and play a random recording from the shared
 // Drive folder (CALLS_DRIVE_FOLDER); this lists that folder, stores the person's own calls, and records
 // which chests they've opened.
@@ -22,6 +22,7 @@ const columns = {
   title: userCalls.title,
   callerName: userCalls.callerName,
   driveFileId: userCalls.driveFileId,
+  category: userCalls.category,
   createdAt: userCalls.createdAt,
 };
 
@@ -31,7 +32,11 @@ const USER_KEY = /^user:([0-9a-f-]{36})$/i;
 
 const createBody = z
   .object({
-    title: z.string({ error: 'Give the call a title' }).trim().min(1, 'Give the call a title').max(60, 'Keep the title to 60 characters'),
+    title: z
+      .string({ error: 'Give the voicemail a title' })
+      .trim()
+      .min(1, 'Give the voicemail a title')
+      .max(60, 'Keep the title to 60 characters'),
     callerName: z
       .string({ error: 'Who is calling?' })
       .trim()
@@ -47,6 +52,7 @@ const createBody = z
         }
         return id;
       }),
+    category: voicemailCategorySchema.default('general'),
   })
   .strict();
 
@@ -80,7 +86,7 @@ export function callsRouter({ folderAudio = defaultFolderAudio, checkFile = chec
   });
 
   router.post('/', validate({ body: createBody }), async (req, res) => {
-    const { title, callerName, driveLink: driveFileId } = req.valid.body;
+    const { title, callerName, driveLink: driveFileId, category } = req.valid.body;
 
     // Make sure the link isn't broken before it becomes a chest.
     const check = await checkFile(driveFileId);
@@ -94,8 +100,13 @@ export function callsRouter({ folderAudio = defaultFolderAudio, checkFile = chec
       // Lock the account row so two quick adds can't both slip under the limit.
       await tx.select({ id: users.id }).from(users).where(eq(users.id, req.userId)).for('update');
       const [{ n }] = await tx.select({ n: count() }).from(userCalls).where(eq(userCalls.userId, req.userId));
-      if (n >= MAX_USER_CALLS) throw conflict(`You can keep up to ${MAX_USER_CALLS} of your own calls. Remove one to add another.`);
-      const [row] = await tx.insert(userCalls).values({ userId: req.userId, title, callerName, driveFileId }).returning(columns);
+      if (n >= MAX_USER_CALLS) {
+        throw conflict(`You can keep up to ${MAX_USER_CALLS} of your own voicemails. Remove one to add another.`);
+      }
+      const [row] = await tx
+        .insert(userCalls)
+        .values({ userId: req.userId, title, callerName, driveFileId, category })
+        .returning(columns);
       return row;
     });
 

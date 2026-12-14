@@ -1,7 +1,8 @@
-import { Link, useNavigate, useOutletContext } from 'react-router';
+import { useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router';
 import { FormAlert } from '../components/Form.jsx';
 import { SectionError, SectionLoading } from '../components/QueryStatus.jsx';
-import { defaultRecipient, emailLine, opensLine, sortShelves } from '../features/letters/capsule.js';
+import { defaultRecipient, emailLine, isArrivingSoon, opensLine, sortShelves } from '../features/letters/capsule.js';
 import { LETTER_PRESETS, presetDraft } from '../features/letters/presets.js';
 import { useCreateLetter, useLetters } from '../features/letters/useLetters.js';
 import { formatDateTime, relativeTime } from '../lib/dates.js';
@@ -103,6 +104,90 @@ function DraftTray({ drafts, timeZone }) {
   );
 }
 
+const TOWER_TABS = [
+  { key: 'mailbox', label: 'Mailbox' },
+  { key: 'write', label: 'Write to future me' },
+];
+
+/**
+ * The tower's two menus: the mailbox (letters arrived, arriving and kept) and writing. #mailbox and
+ * #write in the address pick one; arrow keys move between the tabs.
+ */
+function TowerTabs({ defaultTab, mailboxCount, mailbox, write }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const fromHash = TOWER_TABS.find((t) => `#${t.key}` === location.hash)?.key;
+  const [chosen, setChosen] = useState(null);
+  const tab = chosen ?? fromHash ?? defaultTab;
+  const tabRefs = useRef({});
+
+  const choose = (key, focus = false) => {
+    setChosen(key);
+    navigate({ hash: key }, { replace: true });
+    if (focus) tabRefs.current[key]?.focus();
+  };
+
+  const onKeyDown = (event) => {
+    const i = TOWER_TABS.findIndex((t) => t.key === tab);
+    let next = null;
+    if (event.key === 'ArrowRight') next = TOWER_TABS[(i + 1) % TOWER_TABS.length];
+    if (event.key === 'ArrowLeft') next = TOWER_TABS[(i - 1 + TOWER_TABS.length) % TOWER_TABS.length];
+    if (event.key === 'Home') next = TOWER_TABS[0];
+    if (event.key === 'End') next = TOWER_TABS[TOWER_TABS.length - 1];
+    if (!next) return;
+    event.preventDefault();
+    choose(next.key, true);
+  };
+
+  return (
+    <div className="tower-tabs">
+      <div className="tower-tabs__list" role="tablist" aria-label="The tower" onKeyDown={onKeyDown}>
+        {TOWER_TABS.map((t) => (
+          <button
+            key={t.key}
+            ref={(el) => {
+              tabRefs.current[t.key] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`tower-tab-${t.key}`}
+            aria-selected={tab === t.key}
+            aria-controls={`tower-panel-${t.key}`}
+            tabIndex={tab === t.key ? 0 : -1}
+            className={tab === t.key ? 'tower-tab tower-tab--on' : 'tower-tab'}
+            onClick={() => choose(t.key)}
+          >
+            {t.key === 'mailbox' ? (
+              <span aria-hidden="true">{mailboxCount ? '📬' : '📭'} </span>
+            ) : (
+              <span aria-hidden="true">✒️ </span>
+            )}
+            {t.label}
+            {t.key === 'mailbox' && mailboxCount ? (
+              <span className="tower-tab__count">
+                {mailboxCount}
+                <span className="visually-hidden"> arrived</span>
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+      {TOWER_TABS.map((t) => (
+        <div
+          key={t.key}
+          id={`tower-panel-${t.key}`}
+          role="tabpanel"
+          aria-labelledby={`tower-tab-${t.key}`}
+          hidden={tab !== t.key}
+          className="tower-tabs__panel"
+        >
+          {t.key === 'mailbox' ? mailbox : write}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function LettersPage() {
   const { user, settings } = useOutletContext();
   const timeZone = settings?.timezone;
@@ -117,6 +202,8 @@ export function LettersPage() {
 
   const items = letters.data ?? [];
   const shelves = sortShelves(items);
+  const soon = shelves.sealed.filter((letter) => isArrivingSoon(letter));
+  const sealedLater = shelves.sealed.filter((letter) => !soon.includes(letter));
 
   return (
     <section className="page page--capsule">
@@ -134,55 +221,73 @@ export function LettersPage() {
       ) : letters.isError ? (
         <SectionError error={letters.error} onRetry={letters.refetch} what="your letters" />
       ) : (
-        <Shelf
-          id="ready-title"
-          title="Ready to open"
-          intro="Past you left these here. Open one whenever you feel like it."
-          letters={shelves.ready}
-          timeZone={timeZone}
-          ownEmail={user?.email}
-          state="ready"
+        <TowerTabs
+          defaultTab={shelves.ready.length || soon.length ? 'mailbox' : 'write'}
+          mailboxCount={shelves.ready.length}
+          mailbox={
+            items.some((l) => l.phase !== 'draft') ? (
+              <>
+                <Shelf
+                  id="ready-title"
+                  title="Ready to open"
+                  intro="Past you left these here. Open one whenever you feel like it."
+                  letters={shelves.ready}
+                  timeZone={timeZone}
+                  ownEmail={user?.email}
+                  state="ready"
+                />
+                <Shelf
+                  id="soon-title"
+                  title="Arriving soon"
+                  intro="These open within a week."
+                  letters={soon}
+                  timeZone={timeZone}
+                  state="sealed"
+                />
+                <Shelf id="sealed-title" title="Sealed" letters={sealedLater} timeZone={timeZone} state="sealed" />
+                <Shelf
+                  id="opened-title"
+                  title="Opened"
+                  letters={shelves.opened}
+                  timeZone={timeZone}
+                  ownEmail={user?.email}
+                  state="opened"
+                />
+              </>
+            ) : (
+              <div className="empty">
+                <p className="empty__label">The mailbox is empty for now</p>
+                <p className="empty__text">Letters you seal wait here until their day comes.</p>
+              </div>
+            )
+          }
+          write={
+            <>
+              <section className="presets" aria-labelledby="presets-title">
+                <h2 id="presets-title" className="section-title">
+                  Write a new letter
+                </h2>
+                {create.isError ? <FormAlert>Couldn't start a letter. {create.error.message}</FormAlert> : null}
+                <ul className="preset-list">
+                  {LETTER_PRESETS.map((preset) => (
+                    <li key={preset.id}>
+                      <button type="button" className="preset" onClick={() => start(preset)} disabled={create.isPending}>
+                        <span className="preset__label">{preset.label}</span>
+                        <span className="preset__detail">{preset.detail}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+              {shelves.drafts.length ? (
+                <DraftTray drafts={shelves.drafts} timeZone={timeZone} />
+              ) : (
+                <p className="empty__text">Pick a starting point above. It stays a draft until you seal it.</p>
+              )}
+            </>
+          }
         />
       )}
-
-      <section className="presets" aria-labelledby="presets-title">
-        <h2 id="presets-title" className="section-title">
-          Write a new letter
-        </h2>
-        {create.isError ? <FormAlert>Couldn't start a letter. {create.error.message}</FormAlert> : null}
-        <ul className="preset-list">
-          {LETTER_PRESETS.map((preset) => (
-            <li key={preset.id}>
-              <button type="button" className="preset" onClick={() => start(preset)} disabled={create.isPending}>
-                <span className="preset__label">{preset.label}</span>
-                <span className="preset__detail">{preset.detail}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {letters.isSuccess ? (
-        items.length === 0 ? (
-          <div className="empty">
-            <p className="empty__label">The shelves are empty for now</p>
-            <p className="empty__text">Pick a starting point above. It stays a draft until you seal it.</p>
-          </div>
-        ) : (
-          <>
-            <Shelf id="sealed-title" title="Sealed" letters={shelves.sealed} timeZone={timeZone} state="sealed" />
-            <Shelf
-              id="opened-title"
-              title="Opened"
-              letters={shelves.opened}
-              timeZone={timeZone}
-              ownEmail={user?.email}
-              state="opened"
-            />
-            <DraftTray drafts={shelves.drafts} timeZone={timeZone} />
-          </>
-        )
-      ) : null}
     </section>
   );
 }

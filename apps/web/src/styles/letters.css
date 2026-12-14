@@ -615,3 +615,55 @@
     padding: 22px 18px;
   }
 }
+
+/* ---------- The tower's two menus: Mailbox and Write to future me ---------- */
+
+.tower-tabs__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 20px;
+  border-bottom: 3px solid var(--panel-edge);
+}
+
+.tower-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-bottom: -3px;
+  padding: 8px 16px;
+  border: 3px solid var(--panel-edge);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--panel-2);
+  color: var(--ink-soft);
+  font: inherit;
+  font-family: var(--font-pixel);
+  cursor: pointer;
+}
+
+.tower-tab:hover {
+  color: var(--ink);
+}
+
+.tower-tab--on {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--panel);
+}
+
+.tower-tab__count {
+  min-width: 1.5em;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  background: #a3301f;
+  color: #fdf3df;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.tower-tabs__panel[hidden] {
+  display: none;
+}

@@ -3,8 +3,8 @@
 // Water and bridges aren't in that pack, so they're drawn in code (see IslandCanvas.jsx).
 
 export const TILE = 16;
-export const COLS = 30;
-export const ROWS = 18;
+export const COLS = 34;
+export const ROWS = 20;
 export const SHEET = '/assets/pixel/tiny-town.png';
 export const SHEET_COLS = 12;
 
@@ -37,46 +37,72 @@ export const T = {
 
 // Each building: its tiles (rows, top to bottom), where it stands, and the tile in front of its door.
 // Reaching `stand` plays the companion's line for the place and offers to go in.
+// Every house keeps a free tile on each side and two clear rows above it for its sign
+// (islandMap.test.js checks this), so no house or sign sits on another.
 export const BUILDINGS = [
   {
+    key: 'paint',
+    x: 2,
+    y: 3,
+    tiles: [
+      [52, 53, 54],
+      [64, 67, 66],
+      [72, 86, 75],
+    ],
+    stand: [3, 6],
+    to: '/moods',
+  },
+  {
     key: 'home',
-    x: 10,
-    y: 2,
+    x: 8,
+    y: 3,
     tiles: [
       [48, 49, 50],
       [60, 63, 62],
       [84, 86, 75],
     ],
-    stand: [11, 5],
+    stand: [9, 6],
     to: null, // home is the island itself: talk with the companion here
   },
   {
     key: 'study',
-    x: 14,
+    x: 13,
     y: 3,
     tiles: [
       [52, 53, 54],
       [64, 67, 66],
       [88, 90, 79],
     ],
-    stand: [15, 6],
+    stand: [14, 6],
     to: '/journal',
   },
   {
-    key: 'paint',
-    x: 3,
-    y: 4,
+    key: 'post',
+    x: 18,
+    y: 3,
     tiles: [
       [52, 53, 54],
       [64, 67, 66],
+      [84, 86, 75],
+    ],
+    stand: [19, 6],
+    to: '/messages',
+  },
+  {
+    key: 'jar',
+    x: 17,
+    y: 12,
+    tiles: [
+      [48, 49, 50],
+      [60, 63, 62],
       [72, 86, 75],
     ],
-    stand: [4, 7],
-    to: '/moods',
+    stand: [18, 15],
+    to: '/jar',
   },
   {
     key: 'attic',
-    x: 24,
+    x: 27,
     y: 3,
     tiles: [
       [48, 49, 50],
@@ -84,25 +110,25 @@ export const BUILDINGS = [
       [76, 55, 79],
       [88, 90, 79],
     ],
-    stand: [25, 7],
+    stand: [28, 7],
     to: '/letters',
   },
   {
     key: 'phone',
-    x: 24,
-    y: 11,
+    x: 27,
+    y: 13,
     tiles: [
       [48, 49, 50],
       [60, 63, 62],
       [88, 90, 79],
     ],
-    stand: [25, 14],
+    stand: [28, 16],
     to: '/calls',
   },
 ];
 
-// The fenced garden (the calendar). Its gate is an opening in the east fence.
-export const GARDEN = { x: 2, y: 11, w: 6, h: 5, gate: [7, 13], to: '/calendar' };
+// The fenced garden (the calendar). Its gate is an opening in the east fence, with a sign beside it.
+export const GARDEN = { x: 2, y: 12, w: 6, h: 5, gate: [7, 14], sign: [8, 13], to: '/calendar' };
 
 export const PLACES = {
   home: { label: 'Home', page: 'Today' },
@@ -110,65 +136,88 @@ export const PLACES = {
   paint: { label: 'The paint shed', page: 'My emotions' },
   attic: { label: 'The tower', page: 'Time capsule' },
   garden: { label: 'The garden', page: 'Memory garden' },
-  phone: { label: 'The phone booth', page: 'Calls you may need' },
+  phone: { label: 'The phone booth', page: 'Voicemails you may need' },
+  post: { label: 'The post office', page: 'Messages you may read' },
+  jar: { label: 'The jar house', page: 'Notes you may pick' },
 };
 
-export const START = [13, 10];
+export const START = [14, 9];
 
-const RIVER = [21, 22];
-const BRIDGE_ROW = 10;
+const RIVER = [24, 25];
+const BRIDGE_ROW = 11;
 const POND = [
-  [15, 13], [16, 13], [17, 13],
-  [14, 14], [15, 14], [16, 14], [17, 14], [18, 14],
-  [15, 15], [16, 15], [17, 15],
+  [11, 15], [12, 15], [13, 15],
+  [10, 16], [11, 16], [12, 16], [13, 16], [14, 16],
+  [11, 17], [12, 17], [13, 17],
 ];
 
 // Little bites out of the coastline so the island isn't a rectangle.
 const COAST = [
-  [1, 1], [2, 1], [1, 2], [27, 1], [28, 1], [28, 2], [1, 15], [1, 16], [2, 16], [28, 15], [27, 16], [28, 16],
-  [8, 1], [9, 1], [13, 16], [14, 16], [20, 16], [23, 1], [24, 1], [3, 16], [26, 16],
+  [1, 1], [2, 1], [1, 2], [31, 1], [32, 1], [32, 2], [1, 17], [1, 18], [2, 18], [32, 17], [31, 18], [32, 18],
+  [9, 1], [10, 1], [15, 18], [16, 18], [22, 18], [26, 1], [27, 1], [3, 18], [28, 18],
 ];
 
 // Stepping-stone paths, as straight segments between tiles.
 const PATHS = [
-  [[11, 5], [11, 9]], // home
-  [[15, 6], [15, 9]], // study
-  [[4, 9], [15, 9]], // the lane
-  [[4, 7], [4, 9]], // paint shed
-  [[12, 9], [12, 13]],
-  [[8, 13], [12, 13]], // to the garden gate
-  [[15, 9], [20, 9]],
-  [[20, 9], [20, 10]],
-  [[23, 10], [25, 10]], // over the bridge
-  [[25, 7], [25, 10]], // tower
-  [[25, 10], [27, 10]],
-  [[27, 10], [27, 14]],
-  [[25, 14], [27, 14]], // phone booth
+  [[3, 8], [23, 8]], // the lane
+  [[3, 6], [3, 8]], // paint shed
+  [[9, 6], [9, 8]], // home
+  [[14, 6], [14, 8]], // study
+  [[19, 6], [19, 8]], // post office
+  [[12, 8], [12, 14]],
+  [[8, 14], [12, 14]], // to the garden gate
+  [[21, 8], [21, 15]],
+  [[18, 15], [21, 15]], // jar house
+  [[23, 8], [23, 11]],
+  [[26, 11], [30, 11]], // over the bridge
+  [[28, 7], [28, 11]], // tower
+  [[30, 11], [30, 16]],
+  [[28, 16], [30, 16]], // phone booth
 ];
 
 const TREES = [
-  [T.pine, 2, 3], [T.tree, 1, 6], [T.pineOrange, 2, 8], [T.bush, 6, 3], [T.pine, 7, 5], [T.tree, 8, 3],
-  [T.pineSmall, 9, 6], [T.treeOrange, 18, 2], [T.pine, 19, 4], [T.pineSmall, 18, 6], [T.tree, 13, 1],
-  [T.bush, 17, 7], [T.pine, 19, 12], [T.tree, 9, 15], [T.pineSmallOrange, 10, 11], [T.bush, 19, 16],
-  [T.pine, 27, 3], [T.tree, 27, 9], [T.pineOrange, 23, 14], [T.pine, 28, 12], [T.bush, 25, 15],
-  [T.pineSmall, 23, 6], [T.tree, 5, 2], [T.mushrooms, 8, 8], [T.pineSmall, 16, 11], [T.bush, 13, 15],
-  [T.pine, 1, 10], [T.pineSmallOrange, 26, 1],
+  [T.pine, 6, 1], [T.tree, 6, 3], [T.pineSmall, 10, 13], [T.treeOrange, 17, 17], [T.pine, 22, 4], [T.bush, 21, 6],
+  [T.pine, 1, 9], [T.pineSmallOrange, 6, 9], [T.mushrooms, 9, 11], [T.pine, 22, 13], [T.pineSmall, 15, 13],
+  [T.tree, 9, 17], [T.bush, 19, 17], [T.pineOrange, 15, 11], [T.tree, 1, 14], [T.bush, 22, 2],
+  [T.pine, 31, 3], [T.tree, 31, 8], [T.pineSmall, 26, 9], [T.pine, 31, 14], [T.pineOrange, 26, 16],
+  [T.bush, 29, 18], [T.pineSmallOrange, 32, 5], [T.bush, 5, 17],
 ];
 
+// The little mailbox in front of the tower: it shows how many letters have arrived.
+export const MAILBOX = [30, 7];
+
 // Things that appear as achievements are earned. `decoration` keys come from the API.
+// Glows and tiles are placed relative to a building (`at`, then dx, dy from its top-left tile), so
+// moving a house moves its lamp too. Tiles without `at` are absolute.
 export const DECORATIONS = {
-  window_lamp: { glow: [10, 4] },
-  desk_lamp: { glow: [14, 5] },
-  attic_candle: { glow: [25, 5] },
+  window_lamp: { glow: { at: 'home', dx: 0, dy: 2 } },
+  desk_lamp: { glow: { at: 'study', dx: 0, dy: 2 } },
+  attic_candle: { glow: { at: 'attic', dx: 1, dy: 2 } },
   flower_beds: { garden: 'flowers' },
-  bookshelf: { tiles: [[T.barrel, 17, 5], [T.crate, 17, 6]] },
-  big_tree: { tiles: [[T.treeOrange, 9, 10]] },
-  treehouse: { tiles: [[T.beehive, 3, 9], [T.beehive, 5, 10]] },
-  paint_pots: { tiles: [[T.bucket, 6, 6]] },
-  rainbow_mural: { tiles: [[T.flowers, 2, 7], [T.flowers, 6, 7], [T.flowers, 5, 8]] },
-  memory_box: { tiles: [[T.crate, 27, 7]] },
-  kettle: { tiles: [[T.well, 9, 4]] },
+  bookshelf: { tiles: [{ tile: T.barrel, at: 'study', dx: 3, dy: 2 }, { tile: T.crate, at: 'study', dx: 3, dy: 3 }] },
+  big_tree: { tiles: [{ tile: T.treeOrange, x: 10, y: 10 }] },
+  treehouse: { tiles: [{ tile: T.beehive, at: 'paint', dx: 0, dy: 5 }, { tile: T.beehive, at: 'paint', dx: 2, dy: 6 }] },
+  paint_pots: { tiles: [{ tile: T.bucket, at: 'paint', dx: 3, dy: 2 }] },
+  rainbow_mural: {
+    tiles: [
+      { tile: T.flowers, at: 'paint', dx: -1, dy: 3 },
+      { tile: T.flowers, at: 'paint', dx: 3, dy: 3 },
+      { tile: T.flowers, at: 'paint', dx: 2, dy: 4 },
+    ],
+  },
+  memory_box: { tiles: [{ tile: T.crate, at: 'attic', dx: -1, dy: 4 }] },
+  kettle: { tiles: [{ tile: T.well, at: 'home', dx: -1, dy: 2 }] },
 };
+
+// Where a decoration piece sits, in tiles.
+export function decorationTile(piece) {
+  if (!piece.at) return [piece.x, piece.y];
+  const b = BUILDINGS.find((building) => building.key === piece.at);
+  return [b.x + piece.dx, b.y + piece.dy];
+}
+
+// While a letter waits to be opened, the tower's window glows.
+export const LETTER_GLOW = { at: 'attic', dx: 1, dy: 2 };
 
 const key = (x, y) => `${x},${y}`;
 
@@ -187,7 +236,7 @@ const hash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
  * Build the island for the decorations earned so far.
  * Returns ground tiles, objects drawn on top, and a walkability grid.
  */
-export function buildIsland(decorations = []) {
+export function buildIsland(decorations = [], { lettersWaiting = false } = {}) {
   const earned = new Set(decorations);
   const ground = Array.from({ length: ROWS }, () => Array(COLS).fill('grass'));
   const objects = [];
@@ -229,8 +278,8 @@ export function buildIsland(decorations = []) {
       }
     }
   }
-  objects.push({ tile: T.sign, x: 8, y: 12 });
-  blocked.add(key(8, 12));
+  objects.push({ tile: T.sign, x: g.sign[0], y: g.sign[1] });
+  blocked.add(key(...g.sign));
 
   for (const [tile, x, y] of TREES) {
     objects.push({ tile, x, y });
@@ -247,11 +296,18 @@ export function buildIsland(decorations = []) {
   }
 
   const glows = [];
+  const addGlow = (spot) => {
+    const [x, y] = decorationTile(spot);
+    if (!glows.some(([gx, gy]) => gx === x && gy === y)) glows.push([x, y]);
+  };
+  if (lettersWaiting) addGlow(LETTER_GLOW);
   for (const name of earned) {
     const deco = DECORATIONS[name];
     if (!deco) continue;
-    if (deco.glow) glows.push(deco.glow);
-    for (const [tile, x, y] of deco.tiles ?? []) {
+    if (deco.glow) addGlow(deco.glow);
+    for (const piece of deco.tiles ?? []) {
+      const { tile } = piece;
+      const [x, y] = decorationTile(piece);
       if (path.has(key(x, y))) continue;
       objects.push({ tile, x, y });
       blocked.add(key(x, y));
@@ -282,7 +338,7 @@ export function placeAt(x, y) {
   }
   const g = GARDEN;
   const inGarden = x >= g.x && x < g.x + g.w && y >= g.y && y < g.y + g.h;
-  if (inGarden || (x === g.gate[0] && y === g.gate[1]) || (x === 8 && y === 12)) {
+  if (inGarden || (x === g.gate[0] && y === g.gate[1]) || (x === g.sign[0] && y === g.sign[1])) {
     return { key: 'garden', stand: g.gate, to: g.to };
   }
   return null;

@@ -1178,3 +1178,64 @@
   font-weight: 550;
   color: #6b4a2d;
 }
+
+/* ---------- The mailbox in front of the tower ---------- */
+
+/* How many letters have arrived. A faint mailbox (no number) when one is arriving this week. */
+.island__mailbox {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: transform 170ms linear;
+}
+
+.island__mailbox-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.island__mailbox--soon .island__mailbox-art {
+  opacity: 0.6;
+}
+
+.island__mailbox--soon .island__mailbox-letter {
+  display: none;
+}
+
+.island__mailbox-count {
+  position: absolute;
+  top: -0.6em;
+  right: -0.55em;
+  min-width: 1.5em;
+  height: 1.5em;
+  padding: 0 0.3em;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fdf3df;
+  border-radius: 999px;
+  background: #a3301f;
+  color: #fdf3df;
+  font-family: var(--font-pixel);
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 2px 0 var(--panel-shadow);
+}
+
+.pill-btn__mail {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .island__mailbox:not(.island__mailbox--soon) .island__mailbox-art {
+    animation: bob 2.4s ease-in-out infinite;
+  }
+}
+
+.island__frame--still .island__mailbox {
+  transition: none;
+}

@@ -146,12 +146,24 @@ describe('your own calls', () => {
     assert.equal(r.json.title, 'When it rains');
     assert.equal(r.json.callerName, 'Mum');
     assert.equal(r.json.driveFileId, FILE_ID);
+    assert.equal(r.json.category, 'general', 'a voicemail with no category sits on the general shelf');
 
     const list = await alice.get('/calls');
     assert.equal(list.status, 200);
     assert.deepEqual(list.json.calls.map((c) => c.id), [r.json.id]);
     assert.deepEqual(list.json.opened, []);
     assert.equal(list.json.limit, MAX_USER_CALLS);
+  });
+
+  test('keeps a known category and refuses an unknown one', async () => {
+    const ok = await bob.post('/calls', { title: 'Hum', callerName: 'Me', driveLink: shareLink(), category: 'general' });
+    assert.equal(ok.status, 201, JSON.stringify(ok.json));
+    assert.equal((await bob.get('/calls')).json.calls.find((c) => c.id === ok.json.id).category, 'general');
+
+    const bad = await bob.post('/calls', { title: 'Hum', callerName: 'Me', driveLink: shareLink(), category: 'nope' });
+    assert.equal(bad.status, 400);
+    assert.deepEqual(bad.json.issues.map((i) => i.path), ['category']);
+    await bob.del(`/calls/${ok.json.id}`);
   });
 
   test('checks every field', async () => {
