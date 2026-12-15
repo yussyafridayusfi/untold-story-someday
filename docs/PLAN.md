@@ -28,6 +28,7 @@ The work is split into phases. **After each phase, stop so the owner can check i
 | 18 | Voicemails you may need (renamed from Calls); the post office: Messages you may read | built |
 | 19 | Room to breathe on a bigger island, Voicemail by category, the letter mailbox, the jar house | built, waiting for the owner's check |
 | 20 | Owner's fixes after 19: jar note pop-up, one voicemail button, tidy study filters, sign-up without email confirmation | built, waiting for the owner's check |
+| 21 | Island theme setting: Garden or Forest | built, waiting for the owner's check |
 
 Notes for each finished phase are in `docs/implementation-timeline/`.
 
@@ -454,6 +455,25 @@ The owner checked Phase 19 and sent four issues (screenshots). Each one is also 
    - Confirming stays possible but optional: Settings → Email has **Send me a link to confirm it** (the existing `/auth/verify-email/resend`). It only matters for letters by email, which still go to the account's own address only once it's confirmed, so the app never emails a made-up address that belongs to somebody else.
 
 Tests: `verification.test.js` checks that sign-up and an email change send nothing, and that a link asked for from Settings confirms once, replaces older links, and expires.
+
+---
+
+## Phase 21: Island theme (Garden or Forest)
+
+The owner asked for a theme setting: **Garden** (the look so far) or **Forest**, where everything turns into a forest: trees, greens and the rest.
+
+- **The setting.** A new `settings.island_theme` column (`garden` | `forest`, default `garden`, migration `0008`), returned by `/auth/me` and `/settings` and saved with `PATCH /settings { islandTheme }`. The old unused `theme` (system/light/dark) and `accent` columns stay as they are.
+- **Applying it.** `features/settings/islandTheme.js` sets `<html data-island="forest">` and remembers the choice in `localStorage`, so `main.jsx` applies it before the first paint (no inline script: the CSP forbids it) and the sign-in pages match. `AppLayout` re-applies it whenever the saved setting changes.
+- **Settings → Your island's look.** Two radio cards with a small preview each. Picking one saves at once and changes the look straight away; a failed save rolls it back.
+- **Colours.** `:root[data-island='forest']` in `index.css` overrides only the palette tokens: moss ground, pale leaf paper, bark wood, pine buttons, teal water. Hard-coded creams and woods in the stylesheets became tokens, so every room follows. Garden keeps its exact values.
+- **The island becomes a village in a forest valley** (the owner's follow-up: "not only colours: like a forest, mountains, the houses like a village in the forest"). `buildIsland(…, { theme })` in Forest:
+  - the sea becomes dense **woods** (the pack's tree-cluster tile, repeated), so the island is a clearing in a forest; the frame and the welcome page around it are dark woods instead of sea;
+  - the top two rows become a **mountain range** (drawn in code: rock lit and shaded, snow on the tall peaks, pines at the foot), and the river **falls out of the mountains** as a waterfall;
+  - every house gets **wooden walls** (stone walls, doors and windows swap to their wooden twins), and the canvas recolours the roofs to **moss** (slate) and **thatch** (red tiles) in a forest copy of the tile sheet;
+  - round trees and bushes become **dark pines** (the pack fills pines with the grass's own green, so the forest copy deepens them), more pines and a few **logs** fill free grass, and some wild flowers become mushrooms (earned flower beds stay flowers);
+  - the ground is shaded darker, water is teal, and fireflies drift over the map (still under reduced motion).
+  The Settings card for Forest shows mountains and dark pines.
+- **Tests.** `account.test.js`: default, round-trip and a bad value. `islandMap.test.js`: reachability, spacing and the mailbox tile hold for both themes; Forest has no round trees, has mountains along the top (except the river), woods where the sea was, only wooden walls and some logs; Garden has no woods or mountains.
 
 ---
 

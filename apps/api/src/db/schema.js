@@ -25,6 +25,8 @@ const ownerId = () =>
 export const letterStatusEnum = pgEnum('letter_status', ['draft', 'scheduled', 'sending', 'sent', 'failed']);
 export const themeEnum = pgEnum('theme', ['system', 'light', 'dark']);
 export const accentEnum = pgEnum('accent', ['sage', 'lavender', 'peach', 'sky', 'rose']);
+// The island's look, chosen in Settings: Garden (warm paper, round trees) or Forest (deep greens, pines).
+export const islandThemeEnum = pgEnum('island_theme', ['garden', 'forest']);
 export const companionKindEnum = pgEnum('companion_kind', ['cat', 'fox', 'spirit']);
 
 export const users = pgTable('users', {
@@ -57,6 +59,7 @@ export const settings = pgTable('settings', {
   defaultLetterEmail: text('default_letter_email'),
   theme: themeEnum('theme').notNull().default('system'),
   accent: accentEnum('accent').notNull().default('sage'),
+  islandTheme: islandThemeEnum('island_theme').notNull().default('garden'),
   // Null until the person has met their companion: the web app shows the welcome story first.
   companionKind: companionKindEnum('companion_kind'),
   companionName: text('companion_name'),

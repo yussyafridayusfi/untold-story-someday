@@ -2,6 +2,13 @@
 
 Problems the owner reported after checking a phase, and what changed for each. Newest first.
 
+## 2026-12-15: feature request (Phase 21)
+
+| # | Where | Request | What changed | Files |
+| --- | --- | --- | --- | --- |
+| 2 | The island in Forest | "It's not only about colour": the forest should look like a forest, with mountains, and the houses like a village in the woods. | The sea becomes dense woods and the frame around the map turns to woods too; a mountain range with snow runs along the north and the river falls out of it; every house has wooden walls with moss or thatch roofs; pines are dark, with logs among them. | `features/island/islandMap.js`, `features/island/IslandCanvas.jsx`, `styles/index.css`, `styles/island.css`, `styles/settings.css`, `features/settings/islandTheme.js` |
+| 1 | Settings, the island and every room | A theme setting with Garden and Forest; Forest should turn everything into a forest (trees, greens). | Settings → "Your island's look" with two cards. Forest swaps round trees for pines and adds more, shades the ground, puts mushrooms in place of wild flowers, turns the water teal and adds fireflies; every room's colours change through the palette tokens. Saved to the account and remembered in the browser. | `features/settings/islandTheme.js`, `pages/SettingsPage.jsx`, `components/AppLayout.jsx`, `main.jsx`, `features/island/islandMap.js`, `features/island/IslandCanvas.jsx`, `features/island/Island.jsx`, `styles/*.css`, `apps/api/src/db/schema.js`, `apps/api/src/routes/settings.js`, `apps/api/drizzle/0008_island_theme.sql` |
+
 ## 2026-12-14: after Phase 19 (fixed in Phase 20)
 
 | # | Where | Issue | What changed | Files |

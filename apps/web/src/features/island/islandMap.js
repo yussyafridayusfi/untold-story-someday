@@ -31,6 +31,8 @@ export const T = {
   beehive: 94,
   well: 104,
   barrel: 107,
+  log: 106,
+  woods: 19, // the middle of a tree cluster: repeated, it makes a dense wood
   bucket: 131,
   crate: 130,
 };
@@ -183,6 +185,30 @@ const TREES = [
   [T.bush, 29, 18], [T.pineSmallOrange, 32, 5], [T.bush, 5, 17],
 ];
 
+// The Forest look (Settings) turns the island into a village in a forest valley:
+// - the sea becomes a dense wood, and a mountain range rises along the north, where the river starts;
+// - round trees and bushes become pines, and more pines and a few logs fill open grass;
+// - stone walls become wooden ones (IslandCanvas.jsx also gives the roofs moss and thatch).
+// The extra spots keep clear of paths, doors, signs, the mailbox and the ring around every house
+// (islandMap.test.js checks the island for both looks).
+export const MOUNTAIN_ROWS = 2;
+const FOREST_SWAP = {
+  [T.tree]: T.pine,
+  [T.treeOrange]: T.pine,
+  [T.pineOrange]: T.pine,
+  [T.bush]: T.pineSmall,
+  [T.pineSmallOrange]: T.pineSmall,
+  // Stone walls, doors and windows to their wooden twins.
+  76: 72, 77: 73, 78: 74, 79: 75, 88: 84, 89: 85, 90: 86, 91: 87,
+};
+const FOREST_EXTRA = [
+  [T.log, 23, 6], [T.log, 15, 15], [T.log, 31, 17],
+  [T.pine, 32, 3], [T.pineSmall, 31, 4], [T.pine, 32, 4], [T.pine, 32, 9], [T.pineSmall, 31, 9], [T.pine, 32, 12],
+  [T.pineSmall, 32, 15], [T.pineSmall, 23, 2], [T.pine, 23, 4], [T.pineSmall, 22, 5], [T.pine, 1, 7],
+  [T.pineSmall, 2, 9], [T.pine, 5, 18], [T.pineSmall, 7, 18], [T.pine, 9, 18], [T.pine, 13, 18], [T.pineSmall, 18, 17],
+  [T.pine, 20, 18], [T.pineSmall, 22, 17], [T.pine, 14, 12], [T.pineSmall, 13, 11], [T.pineSmall, 9, 16], [T.pine, 30, 18],
+];
+
 // The little mailbox in front of the tower: it shows how many letters have arrived.
 export const MAILBOX = [30, 7];
 
@@ -220,6 +246,7 @@ export function decorationTile(piece) {
 export const LETTER_GLOW = { at: 'attic', dx: 1, dy: 2 };
 
 const key = (x, y) => `${x},${y}`;
+const UNWALKABLE = new Set(['water', 'woods', 'mountain']);
 
 function segmentTiles([[x1, y1], [x2, y2]]) {
   const out = [];
@@ -233,11 +260,13 @@ function segmentTiles([[x1, y1], [x2, y2]]) {
 const hash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
 
 /**
- * Build the island for the decorations earned so far.
+ * Build the island for the decorations earned so far, in the chosen look ('garden' or 'forest').
  * Returns ground tiles, objects drawn on top, and a walkability grid.
  */
-export function buildIsland(decorations = [], { lettersWaiting = false } = {}) {
+export function buildIsland(decorations = [], { lettersWaiting = false, theme = 'garden' } = {}) {
   const earned = new Set(decorations);
+  const forest = theme === 'forest';
+  const look = (tile) => (forest ? (FOREST_SWAP[tile] ?? tile) : tile);
   const ground = Array.from({ length: ROWS }, () => Array(COLS).fill('grass'));
   const objects = [];
   const blocked = new Set();
@@ -247,6 +276,18 @@ export function buildIsland(decorations = [], { lettersWaiting = false } = {}) {
     for (let x = 0; x < COLS; x++) {
       const edge = x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1;
       if (edge || coast.has(key(x, y)) || RIVER.includes(x)) ground[y][x] = 'water';
+    }
+  }
+  if (forest) {
+    // The sea becomes woods; the north edge becomes mountains, except where the river comes down.
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (ground[y][x] !== 'water' || RIVER.includes(x)) continue;
+        ground[y][x] = y < MOUNTAIN_ROWS ? 'mountain' : 'woods';
+      }
+    }
+    for (let x = 0; x < COLS; x++) {
+      for (let y = 0; y < MOUNTAIN_ROWS; y++) if (!RIVER.includes(x)) ground[y][x] = 'mountain';
     }
   }
   for (const [x, y] of POND) ground[y][x] = 'water';
@@ -281,15 +322,16 @@ export function buildIsland(decorations = [], { lettersWaiting = false } = {}) {
   objects.push({ tile: T.sign, x: g.sign[0], y: g.sign[1] });
   blocked.add(key(...g.sign));
 
-  for (const [tile, x, y] of TREES) {
-    objects.push({ tile, x, y });
+  for (const [tile, x, y] of forest ? [...TREES, ...FOREST_EXTRA] : TREES) {
+    if (ground[y][x] === 'mountain') continue;
+    objects.push({ tile: look(tile), x, y });
     blocked.add(key(x, y));
   }
 
   for (const b of BUILDINGS) {
     b.tiles.forEach((row, dy) =>
       row.forEach((tile, dx) => {
-        objects.push({ tile, x: b.x + dx, y: b.y + dy });
+        objects.push({ tile: look(tile), x: b.x + dx, y: b.y + dy });
         blocked.add(key(b.x + dx, b.y + dy));
       }),
     );
@@ -309,25 +351,25 @@ export function buildIsland(decorations = [], { lettersWaiting = false } = {}) {
       const { tile } = piece;
       const [x, y] = decorationTile(piece);
       if (path.has(key(x, y))) continue;
-      objects.push({ tile, x, y });
+      objects.push({ tile: look(tile), x, y });
       blocked.add(key(x, y));
     }
   }
 
-  // Grass details, never on paths.
+  // Grass details, never on paths. The forest floor is thicker, with mushrooms instead of flowers.
   for (let y = 0; y < ROWS; y++) {
     for (let x = 0; x < COLS; x++) {
       if (ground[y][x] !== 'grass' || blocked.has(key(x, y))) continue;
       const h = hash(x, y) % 17;
-      if (h === 0) ground[y][x] = 'flowers';
-      else if (h < 3) ground[y][x] = 'tuft';
+      if (h === 0) ground[y][x] = forest ? (hash(y, x) % 3 === 0 ? 'mushrooms' : 'tuft') : 'flowers';
+      else if (h < (forest ? 5 : 3)) ground[y][x] = 'tuft';
     }
   }
 
   const walkable = (x, y) =>
-    x >= 0 && y >= 0 && x < COLS && y < ROWS && ground[y][x] !== 'water' && !blocked.has(key(x, y));
+    x >= 0 && y >= 0 && x < COLS && y < ROWS && !UNWALKABLE.has(ground[y][x]) && !blocked.has(key(x, y));
 
-  return { ground, objects, glows, walkable };
+  return { theme: forest ? 'forest' : 'garden', ground, objects, glows, walkable };
 }
 
 /** Which place (if any) a tile belongs to: the building itself, its door step, or the garden. */

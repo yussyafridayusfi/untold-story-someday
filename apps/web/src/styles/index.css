@@ -1,7 +1,9 @@
 /*
   Direction: one island. Every room uses the island's game palette: cream paper, warm wood and dark
   ink, with the pixel font for titles and signs and Figtree for reading. There is no dark theme:
-  the paper looks the same whatever the OS asks for, so contrast never depends on it.
+  the paper looks the same whatever the OS asks for, so contrast never depends on it. Settings offers
+  two looks instead: Garden (these values) and Forest (:root[data-island='forest'] below), which
+  swaps only the tokens, so every room follows.
   Type: Figtree and Pixelify Sans, self-hosted (no third-party font requests from a private journal).
 */
 
@@ -16,9 +18,18 @@
   --leaf: #4f9a4a;
   --leaf-soft: #dcefcf;
   --sea: #5fa8d8;
+  --island-surround: var(--sea); /* what lies around the island: the sea, or the forest's woods */
   --font-pixel: 'Pixelify Sans', var(--font);
   --paper: var(--panel);
   --paper-2: var(--panel-2);
+  --paper-light: #fff8ea; /* notes, bars and cards that sit lighter than the panel */
+  --field: #fffaf0; /* text fields and choices */
+  --field-hover: #fffdf7;
+  /* The wooden signs over each place on the island. */
+  --sign-bg: #f3e3c3;
+  --sign-edge: #5a3b22;
+  --sign-ink: #3b2614;
+  --sign-ink-soft: #6b4a2d;
 
   /* The general tokens every room's CSS uses, pointed at that palette. */
   --bg: #ecdcbc; /* sand: the ground the paper cards sit on */
@@ -45,6 +56,37 @@
   --font: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   color-scheme: light;
+}
+
+/* The Forest look: moss for the ground, pale leaf paper, bark wood, pine buttons and teal water. */
+:root[data-island='forest'] {
+  --panel: #f3f5e4;
+  --panel-2: #e1e9c9;
+  --panel-edge: #5b4a34;
+  --panel-shadow: #3a3022;
+  --ink: #26301f;
+  --ink-soft: #4d5a3f;
+  --leaf: #3f7f3f;
+  --leaf-soft: #d6e8c4;
+  --sea: #3f8c8a;
+  --island-surround: #2d4b2c;
+  --paper-light: #f8faec;
+  --field: #fbfcf3;
+  --field-hover: #fdfef9;
+  --sign-bg: #e3e9c8;
+  --sign-edge: #3e3424;
+  --sign-ink: #26301f;
+  --sign-ink-soft: #4a5638;
+
+  --bg: #c8d4ab; /* moss */
+  --border: #c6d3a6;
+  --accent: #24563a; /* pine */
+  --accent-hover: #1b4530;
+  --on-accent: #f3f5e4;
+  --info-soft: #dfece8;
+  --info-text: #1f4446;
+  --scrim: rgb(38 48 31 / 0.5);
+  --drawer-shadow: 0 10px 30px rgb(38 48 31 / 0.28);
 }
 
 *,
@@ -266,13 +308,13 @@ button:disabled {
   padding: 10px 12px;
   border: 2px solid var(--panel-edge);
   border-radius: 6px;
-  background: #fffaf0;
+  background: var(--field);
   color: var(--ink);
   font: inherit;
 }
 
 .input:hover {
-  background: #fffdf7;
+  background: var(--field-hover);
 }
 
 .input::placeholder {

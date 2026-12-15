@@ -5,6 +5,8 @@
 // Signs in with an account you choose (use one with a few memories, moods and letters so the pages
 // aren't empty, and at least one letter draft) and only looks: the memory editor opens as "new",
 // which saves nothing until you type, and the letter editor opens the first draft without editing it.
+// The one change it makes: it switches the island's look to Forest for a few shots, then puts back
+// whichever look the account had.
 // Optional: BASE_URL (default http://localhost:5173).
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -82,6 +84,31 @@ try {
     }
     await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, OUT)) });
     console.log(`docs/images/${name}.png`);
+  }
+
+  // The Forest look: the picker in Settings, then the island and a room in green.
+  await page.setViewportSize(DESKTOP);
+  await page.goto(`${BASE_URL}/settings#look`);
+  await settle(page);
+  const look = page.locator('#look');
+  const wasForest = await look.getByRole('radio', { name: /Forest/ }).isChecked();
+  const pickLook = async (name) => {
+    await look.getByRole('radio', { name }).check();
+    await settle(page);
+  };
+  await pickLook(/Forest/);
+  await look.screenshot({ path: fileURLToPath(new URL('settings-look.png', OUT)) });
+  console.log('docs/images/settings-look.png');
+  for (const [name, path] of [['island-forest', '/'], ['study-forest', '/journal']]) {
+    await page.goto(`${BASE_URL}${path}`);
+    await settle(page);
+    await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, OUT)) });
+    console.log(`docs/images/${name}.png`);
+  }
+  if (!wasForest) {
+    await page.goto(`${BASE_URL}/settings#look`);
+    await settle(page);
+    await pickLook(/Garden/);
   }
 } finally {
   await browser.close();

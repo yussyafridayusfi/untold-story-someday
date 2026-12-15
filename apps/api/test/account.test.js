@@ -23,6 +23,7 @@ describe('settings', () => {
     assert.equal(r.json.settings.timezone, 'Asia/Jakarta');
     assert.equal(r.json.settings.defaultLetterEmail, alice.email);
     assert.equal(r.json.settings.theme, 'system');
+    assert.equal(r.json.settings.islandTheme, 'garden');
     assert.equal(JSON.stringify(r.json).includes('assword'), false);
     assert.equal('sessionVersion' in r.json.user, false);
   });
@@ -42,6 +43,7 @@ describe('settings', () => {
       defaultLetterEmail: 'future.me@example.test',
       // Untouched personal settings keep their defaults.
       accent: 'sage',
+      islandTheme: 'garden',
       companionKind: null,
       companionName: null,
       questsEnabled: true,
@@ -52,6 +54,20 @@ describe('settings', () => {
     const me = await alice.get('/auth/me');
     assert.equal(me.json.user.displayName, 'Alice');
     assert.equal(me.json.settings.theme, 'dark');
+  });
+
+  test("the island's look is garden or forest, and /auth/me carries it", async () => {
+    const r = await alice.patch('/settings', { islandTheme: 'forest' });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.settings.islandTheme, 'forest');
+    assert.equal((await alice.get('/auth/me')).json.settings.islandTheme, 'forest');
+
+    const bad = await alice.patch('/settings', { islandTheme: 'jungle' });
+    assert.equal(bad.status, 400);
+    assert.deepEqual(bad.json.issues.map((i) => i.path), ['islandTheme']);
+    assert.equal((await bob.get('/settings')).json.settings.islandTheme, 'garden', "bob's stays his own");
+
+    assert.equal((await alice.patch('/settings', { islandTheme: 'garden' })).status, 200);
   });
 
   test('an empty letter email clears it', async () => {

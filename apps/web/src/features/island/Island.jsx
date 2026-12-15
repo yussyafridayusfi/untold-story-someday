@@ -64,6 +64,11 @@ function MailboxNote({ arrived, arriving }) {
   );
 }
 
+// In the Forest look, a few fireflies drift over the woods (tiles, with a delay so they don't pulse together).
+const FIREFLIES = [
+  [5, 10, 0], [16, 12, 1.2], [22, 3, 2.1], [31, 6, 0.6], [27, 17, 1.7], [11, 17, 2.6], [2, 5, 3.1], [19, 18, 0.9],
+];
+
 const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
 /**
@@ -72,10 +77,13 @@ const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia
  * Drag to look around, pinch (or ctrl + scroll, or the zoom buttons, or + and -) to zoom.
  * `walkRequest` ({ key, nonce }) walks to a place from outside, e.g. a quest card.
  */
-export function Island({ decorations, persona, companionKind, mailbox, onArrive, walkRequest, children }) {
+export function Island({ decorations, persona, companionKind, mailbox, theme, onArrive, walkRequest, children }) {
   const arrived = mailbox?.ready?.length ?? 0;
   const arriving = mailbox?.soon?.length ?? 0;
-  const island = useMemo(() => buildIsland(decorations, { lettersWaiting: arrived > 0 }), [decorations, arrived]);
+  const island = useMemo(
+    () => buildIsland(decorations, { lettersWaiting: arrived > 0, theme }),
+    [decorations, arrived, theme],
+  );
   const frameRef = useRef(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0, screenHeight: 0, hudRoom: 0, dialogueRoom: 0 });
   const [player, setPlayer] = useState({ x: START[0], y: START[1], dir: 'down', frame: 0 });
@@ -368,6 +376,16 @@ export function Island({ decorations, persona, companionKind, mailbox, onArrive,
           onPointerCancel={(e) => endPointer(e, true)}
         >
           <IslandCanvas island={island} />
+          {island.theme === 'forest'
+            ? FIREFLIES.map(([x, y, delay]) => (
+                <span
+                  key={`firefly-${x},${y}`}
+                  className="island__firefly"
+                  style={{ ...sprite(x, y), '--firefly-delay': `${delay}s` }}
+                  aria-hidden="true"
+                />
+              ))
+            : null}
           {island.glows.map(([x, y]) => (
             <span key={`${x},${y}`} className="island__glow" style={sprite(x, y)} aria-hidden="true" />
           ))}

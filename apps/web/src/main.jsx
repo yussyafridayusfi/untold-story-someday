@@ -18,7 +18,11 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import { ME_KEY, setAccount } from './features/auth/useAuth.js';
 import { markSessionEnded } from './features/auth/session.js';
+import { applyIslandTheme, rememberedIslandTheme } from './features/settings/islandTheme.js';
 import { router } from './router.jsx';
+
+// The look this browser last used, before anything renders, so a Forest island never flashes Garden.
+applyIslandTheme(rememberedIslandTheme());
 
 // A 401 from any data request means the server session ended (idle timeout or sign-out elsewhere).
 function handleUnauthorized(error, isAuthRequest) {

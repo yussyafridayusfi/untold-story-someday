@@ -99,12 +99,23 @@ Images are in [`docs/images/`](docs/images/). To take them again from the runnin
   - pick one of 8 pixel characters (it's you on the island);
   - your name, username and a bio of up to 280 characters.
 - **Your account:** change your email or your password, and set your time zone. Confirming your email is optional, with a button here; it only matters for getting letters by email.
+- **Your island's look:** Garden (warm paper, round trees and flowers) or Forest. Picking one changes everything at once and is saved to your account; this browser also remembers it, so the sign-in page matches.
 - **Your companion:** its kind and name, plus switches for quests and celebrations.
 - **Support and data:**
   - a person you trust, shown in Find support;
   - your achievements, as badges;
   - download all your data as JSON;
   - sign out ("Leave the island").
+
+#### The Forest look
+
+![Settings: Your island's look, with the Garden and Forest cards](docs/images/settings-look.png)
+
+![The island in the Forest look: a wooden village with moss and thatch roofs in a clearing, dense woods all round, mountains along the top with the river falling out of them](docs/images/island-forest.png)
+
+Forest turns the island into a village in a forest valley: dense woods where the sea was, a snowy mountain range along the north with the river falling out of it, wooden houses with moss and thatch roofs, dark pines and logs, a shaded forest floor with mushrooms (flower beds you earned stay flowers), teal water, and fireflies drifting over the woods (they hold still if you prefer reduced motion). Every room follows: moss behind the pages, pale leaf paper, bark-brown wood and pine-green buttons. The colours are only the tokens in `index.css` under `:root[data-island='forest']`, so a new room gets both looks for free.
+
+![The study in the Forest look](docs/images/study-forest.png)
 
 ### Signing in
 
@@ -314,7 +325,7 @@ Every path below lives under **`/api`**: `POST /auth/login` is `POST /api/auth/l
 | POST | `/auth/password` | `{ currentPassword, newPassword }` → 204 + a new cookie; other sessions end. A wrong current password is a 400 on `currentPassword` |
 | POST | `/auth/email` | `{ currentPassword, email }` → `{ user, settings, session }`; the new address starts unconfirmed and nothing is sent to it. A wrong password is a 400 on `currentPassword`, the same email a 400 on `email`, and a taken one a 409 on `email` |
 | GET | `/settings` | `{ user, settings }` |
-| PATCH | `/settings` | any of `{ displayName, username, bio, persona, timezone, defaultLetterEmail, theme, accent, companionKind, companionName, questsEnabled, celebrationsEnabled, companionChatter, supportContact }`; an empty `defaultLetterEmail` clears it, and an empty or blank `supportContact` is stored as `null`; a taken `username` is a 409; `bio` is up to 280 characters (empty clears it) and `persona` is one of `sprout, ember, tide, plum, moss, dusk, honey, frost` → `{ user, settings }`. `theme` and `accent` are still accepted but no longer used |
+| PATCH | `/settings` | any of `{ displayName, username, bio, persona, timezone, defaultLetterEmail, theme, accent, islandTheme, companionKind, companionName, questsEnabled, celebrationsEnabled, companionChatter, supportContact }`; an empty `defaultLetterEmail` clears it, and an empty or blank `supportContact` is stored as `null`; a taken `username` is a 409; `bio` is up to 280 characters (empty clears it) and `persona` is one of `sprout, ember, tide, plum, moss, dusk, honey, frost` → `{ user, settings }`. `islandTheme` is `garden` or `forest` (the look picked in Settings); `theme` and `accent` are still accepted but no longer used |
 | GET | `/export` | everything you own as one JSON download (`format: 4`): account, settings, moods, entries with mood and tags, letters in full, check-ins, quests and achievements, your voicemails (with category) and your own jar notes. No password hash |
 | GET | `/checkins` | `?from&to` → `{ items }`, newest first |
 | POST | `/checkins` | `{ moodId?, intensity?, energyLevel?, note? }` → 201 `{ checkin, earned }`; a mood, your own words (note, up to 280 characters), or both; dated on your own today; completes the `check_mood` quest. Words alone don't change today's mood on the island |
@@ -452,6 +463,7 @@ A call that hits a sleeping server may time out while it wakes up. That's fine: 
 18. **Voicemails and the post office** (built): Calls became **Voicemails you may need**, and the post office offers **Messages you may read**
 19. **Room to breathe, the mailbox and the jar house** (built; waiting for the owner's check): a bigger island (34×20) where every house has a free tile all round and room for its sign; a mailbox with a count in front of the tower when letters have arrived, and Mailbox / Write tabs in the tower; voicemail chests on a shelf per category, with "Leave a voicemail" in a pop-up; and the **jar house**, a jar of notes to pick from, with your own private notes
 20. **Owner's fixes after Phase 19** (built; waiting for the owner's check): the jar's note form moved into a pop-up; one "Leave a voicemail" button instead of two; the study's filters on one tidy line; sign-up without email confirmation, saying any name and any email will do. Listed in [docs/ISSUES-CHANGELOG.md](docs/ISSUES-CHANGELOG.md)
+21. **Island theme: Garden or Forest** (built; waiting for the owner's check): a setting for the island's look. Forest makes it a wooden village in a forest valley: woods instead of sea, mountains to the north with a waterfall, moss and thatch roofs, dark pines, logs, teal water and fireflies, and gives every room moss, leaf paper and pine buttons. Saved to the account (`islandTheme`, migration `0008`) and remembered in the browser so it shows before the page loads
 
 
 ## Not built yet

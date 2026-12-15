@@ -30,6 +30,7 @@ const updateBody = z
     defaultLetterEmail: z.union([z.literal('').transform(() => null), z.null(), emailSchema]),
     theme: z.enum(['system', 'light', 'dark'], { error: 'Pick system, light or dark' }),
     accent: z.enum(['sage', 'lavender', 'peach', 'sky', 'rose'], { error: 'Pick one of the colours' }),
+    islandTheme: z.enum(['garden', 'forest'], { error: 'Pick garden or forest' }),
     companionKind: z.enum(['cat', 'fox', 'spirit'], { error: 'Pick a companion' }),
     companionName: z.string().trim().min(1, 'Give your companion a name').max(24, 'Names can be at most 24 characters'),
     questsEnabled: z.boolean(),

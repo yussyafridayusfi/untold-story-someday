@@ -22,6 +22,7 @@ export const publicSettingsColumns = {
   defaultLetterEmail: settings.defaultLetterEmail,
   theme: settings.theme,
   accent: settings.accent,
+  islandTheme: settings.islandTheme,
   companionKind: settings.companionKind,
   companionName: settings.companionName,
   questsEnabled: settings.questsEnabled,

@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { Outlet, useLocation, useOutletContext } from 'react-router';
 import { useIdleSignOut } from '../features/auth/useIdleSignOut.js';
+import { applyIslandTheme } from '../features/settings/islandTheme.js';
 
 function IdleWarning({ secondsLeft, onStay }) {
   if (secondsLeft == null) return null;
@@ -24,6 +26,12 @@ export function AppLayout() {
   const location = useLocation();
   const { secondsLeft, staySignedIn } = useIdleSignOut(me.session?.idleMinutes);
   const onIsland = location.pathname === '/';
+  const islandTheme = me.settings?.islandTheme;
+
+  // The saved look wins over the one this browser remembered; picking one in Settings shows at once.
+  useEffect(() => {
+    applyIslandTheme(islandTheme);
+  }, [islandTheme]);
 
   return (
     <div className="shell">

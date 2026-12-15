@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router';
 import { COMPANIONS } from '../features/companion/companions.js';
 import { IslandCanvas } from '../features/island/IslandCanvas.jsx';
 import { buildIsland } from '../features/island/islandMap.js';
 import { spriteUrl } from '../features/island/sprites.js';
+import { applyIslandTheme, islandThemeOf } from '../features/settings/islandTheme.js';
 import { useUpdateSettings } from '../features/settings/useSettings.js';
 import { fieldErrors } from '../lib/api.js';
 
@@ -18,7 +19,7 @@ const STORY = [
  * settings.companionKind is empty. Skipping picks the cat, Mochi.
  */
 export function WelcomePage() {
-  const { user } = useOutletContext();
+  const { user, settings } = useOutletContext();
   const navigate = useNavigate();
   const save = useUpdateSettings();
   const [step, setStep] = useState(0);
@@ -26,7 +27,12 @@ export function WelcomePage() {
   const [name, setName] = useState(COMPANIONS.cat.defaultName);
   const [nameTouched, setNameTouched] = useState(false);
   const errors = fieldErrors(save.error);
-  const island = useMemo(() => buildIsland([]), []);
+  // This page sits outside AppLayout, so it shows the saved look itself.
+  const theme = islandThemeOf(settings?.islandTheme);
+  useEffect(() => {
+    applyIslandTheme(theme);
+  }, [theme]);
+  const island = useMemo(() => buildIsland([], { theme }), [theme]);
 
   const choose = (k) => {
     setKind(k);

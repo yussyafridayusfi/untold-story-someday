@@ -113,7 +113,7 @@
   padding: 22px 22px 18px;
   border: 2px solid var(--panel-edge);
   border-radius: 6px;
-  background: #fff8ea;
+  background: var(--paper-light);
   color: var(--ink);
   box-shadow: 0 4px 0 var(--panel-shadow);
 }

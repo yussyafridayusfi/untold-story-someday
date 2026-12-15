@@ -175,6 +175,7 @@ function IslandScene({ user, settings, home, moods }) {
         persona={user.persona}
         companionKind={companion.kind}
         mailbox={home.mailbox}
+        theme={settings.islandTheme}
         onArrive={onArrive}
         walkRequest={walkRequest}
       >

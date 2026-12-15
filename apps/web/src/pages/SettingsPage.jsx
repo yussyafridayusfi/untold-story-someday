@@ -7,6 +7,7 @@ import { USERNAME_HINT, usernameProblem } from '../features/auth/usernameRules.j
 import { COMPANIONS, companionOf } from '../features/companion/companions.js';
 import { useLogout, useResendVerification } from '../features/auth/useAuth.js';
 import { spriteUrl } from '../features/island/sprites.js';
+import { THEMES, islandThemeOf } from '../features/settings/islandTheme.js';
 import { PERSONAS, personaOf } from '../features/profile/personas.js';
 import { collectionBadges } from '../features/progress/achievements.js';
 import { useProgress } from '../features/progress/useHome.js';
@@ -470,6 +471,45 @@ function CompanionSettings({ settings }) {
   );
 }
 
+// ---------- The island's look ----------
+
+// A little scene for each look, from the island's own tiles: ground, two trees and a scrap of paper.
+const LOOK_TREES = { garden: ['tree', 'bush'], forest: ['pine', 'pineSmall'] };
+
+function IslandLook({ settings }) {
+  const current = islandThemeOf(settings.islandTheme);
+  const setSetting = useSetSetting();
+  const groupName = useId();
+
+  return (
+    <fieldset className="picker">
+      <legend className="field__label">Pick a look for the island and every room</legend>
+      <div className="look-picker">
+        {THEMES.map((t) => (
+          <label key={t.key} className={`look-option${current === t.key ? ' look-option--selected' : ''}`}>
+            <input
+              type="radio"
+              name={groupName}
+              value={t.key}
+              checked={current === t.key}
+              onChange={() => setSetting.mutate({ islandTheme: t.key })}
+            />
+            <span className={`look-preview look-preview--${t.key}`} aria-hidden="true">
+              {LOOK_TREES[t.key].map((tree) => (
+                <span key={tree} className={`look-preview__tile look-preview__tile--${tree}`} />
+              ))}
+              <span className="look-preview__paper" />
+            </span>
+            <span className="look-option__name">{t.label}</span>
+            <span className="look-option__blurb">{t.hint}</span>
+          </label>
+        ))}
+      </div>
+      {setSetting.isError ? <FormAlert>Couldn't save that. {setSetting.error.message}</FormAlert> : null}
+    </fieldset>
+  );
+}
+
 // ---------- Support ----------
 
 function SupportContactForm({ settings }) {
@@ -694,6 +734,14 @@ export function SettingsPage() {
 
       <SettingsSection id="time" title="Your time and letters">
         <TimeForm settings={settings} />
+      </SettingsSection>
+
+      <SettingsSection
+        id="look"
+        title="Your island's look"
+        intro="Changes the island, its trees and the colours of every room. Your writing stays just as it is."
+      >
+        <IslandLook settings={settings} />
       </SettingsSection>
 
       <SettingsSection id="companion" title="Your companion">
