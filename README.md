@@ -368,6 +368,8 @@ Errors are JSON: `{ error }`, plus `issues: [{ path, message }]` for validation 
 
 ## Deploy (free)
 
+The full guide, including the web app on **Netlify** with the API on Render and other free hosts, is in [docs/DEPLOY.md](docs/DEPLOY.md). The short version follows.
+
 One free **Render** web service runs the API, which also serves the built web app, so the site and its API share one address and the session cookie stays first-party (`Secure`, `SameSite=Lax`). Postgres is on **Neon**, email goes through **Brevo** SMTP, and **cron-job.org** calls the letter job every 15 minutes. None of these needs a paid plan or a stored card. Free tiers change, so check each one's limits before you start.
 
 | Piece | Service (free tier) | Notes |
